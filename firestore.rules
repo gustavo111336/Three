@@ -1,0 +1,265 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidDifficulty(diff) {
+      return diff in ['BABY', 'EASY', 'SURVIVOR', 'HARD'];
+    }
+
+    function isValidRoomStatus(st) {
+      return st in ['waiting', 'playing', 'won', 'lost'];
+    }
+
+    function isValidMemberList(listVal) {
+      return listVal is list &&
+             listVal.size() >= 1 &&
+             listVal.size() <= 4 &&
+             listVal[0] is string &&
+             listVal[0].size() >= 1 &&
+             listVal[0].size() <= 128;
+    }
+
+    function isValidRoom(data) {
+      return data.keys().hasAll([
+               'roomCode', 'hostId', 'hostName', 'nightNumber', 'difficulty', 'status', 'memberUids',
+               'doorClosed', 'lightOn', 'breakerFixed', 'tvDistracted', 'routerHacked',
+               'fridgeRaided', 'friendsFridgeRaided', 'microwaveUsed', 'fireAlarmActive',
+               'drawerLooted', 'energyDrinkUsed', 'carKeysCollected', 'ifoodCollected',
+               'arcadePlayed', 'cleibitosLeft', 'resultMessage', 'createdAt', 'updatedAt'
+             ]) &&
+             data.keys().hasOnly([
+               'roomCode', 'hostId', 'hostName', 'nightNumber', 'difficulty', 'status', 'memberUids',
+               'doorClosed', 'lightOn', 'breakerFixed', 'tvDistracted', 'routerHacked',
+               'fridgeRaided', 'friendsFridgeRaided', 'microwaveUsed', 'fireAlarmActive',
+               'drawerLooted', 'energyDrinkUsed', 'carKeysCollected', 'ifoodCollected',
+               'arcadePlayed', 'cleibitosLeft', 'resultMessage', 'createdAt', 'updatedAt'
+             ]) &&
+             data.roomCode is string && data.roomCode.size() >= 4 && data.roomCode.size() <= 8 &&
+             data.hostId is string && data.hostId.size() >= 1 && data.hostId.size() <= 128 &&
+             data.hostName is string && data.hostName.size() >= 1 && data.hostName.size() <= 40 &&
+             data.nightNumber is int && data.nightNumber >= 1 && data.nightNumber <= 10 &&
+             data.difficulty is string && isValidDifficulty(data.difficulty) &&
+             data.status is string && isValidRoomStatus(data.status) &&
+             isValidMemberList(data.memberUids) &&
+             data.doorClosed is bool &&
+             data.lightOn is bool &&
+             data.breakerFixed is bool &&
+             data.tvDistracted is bool &&
+             data.routerHacked is bool &&
+             data.fridgeRaided is bool &&
+             data.friendsFridgeRaided is bool &&
+             data.microwaveUsed is bool &&
+             data.fireAlarmActive is bool &&
+             data.drawerLooted is bool &&
+             data.energyDrinkUsed is bool &&
+             data.carKeysCollected is bool &&
+             data.ifoodCollected is bool &&
+             data.arcadePlayed is bool &&
+             data.cleibitosLeft is int && data.cleibitosLeft >= 0 && data.cleibitosLeft <= 4 &&
+             data.resultMessage is string && data.resultMessage.size() <= 240 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidPlayer(data) {
+      return data.keys().hasAll([
+               'userId', 'displayName', 'memberUids', 'x', 'y', 'yaw', 'room',
+               'hiding', 'alive', 'downed', 'battery', 'hunger', 'lastAction',
+               'rescuedBy', 'createdAt', 'updatedAt'
+             ]) &&
+             data.keys().hasOnly([
+               'userId', 'displayName', 'memberUids', 'x', 'y', 'yaw', 'room',
+               'hiding', 'alive', 'downed', 'battery', 'hunger', 'lastAction',
+               'rescuedBy', 'createdAt', 'updatedAt'
+             ]) &&
+             data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 40 &&
+             isValidMemberList(data.memberUids) &&
+             data.x is number && data.x >= 0 && data.x <= 30 &&
+             data.y is number && data.y >= 0 && data.y <= 30 &&
+             data.yaw is number && data.yaw >= -1000 && data.yaw <= 1000 &&
+             data.room is string && data.room.size() >= 1 && data.room.size() <= 32 &&
+             data.hiding is bool &&
+             data.alive is bool &&
+             data.downed is bool &&
+             data.battery is int && data.battery >= 0 && data.battery <= 100 &&
+             data.hunger is int && data.hunger >= 0 && data.hunger <= 100 &&
+             data.lastAction is string && data.lastAction.size() <= 64 &&
+             data.rescuedBy is string && data.rescuedBy.size() <= 128 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidEventType(t) {
+      return t in [
+        'CHAT', 'GIVE_BATTERY', 'GIVE_FOOD', 'GIVE_CANDY', 'GIVE_COINS',
+        'SHIELD_CLOAK', 'DISTRACT_FAMILY', 'SOS_PING', 'REVIVE'
+      ];
+    }
+
+    function isValidHelpEvent(data) {
+      return data.keys().hasAll([
+               'senderId', 'senderName', 'targetUserId', 'memberUids',
+               'eventType', 'amount', 'message', 'createdAt'
+             ]) &&
+             data.keys().hasOnly([
+               'senderId', 'senderName', 'targetUserId', 'memberUids',
+               'eventType', 'amount', 'message', 'createdAt'
+             ]) &&
+             data.senderId is string && data.senderId.size() >= 1 && data.senderId.size() <= 128 &&
+             data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 40 &&
+             data.targetUserId is string && data.targetUserId.size() >= 1 && data.targetUserId.size() <= 128 &&
+             isValidMemberList(data.memberUids) &&
+             data.eventType is string && isValidEventType(data.eventType) &&
+             data.amount is int && data.amount >= 0 && data.amount <= 100 &&
+             data.message is string && data.message.size() <= 160 &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    match /rooms/{roomId} {
+      // Joining players look up a room directly by its 4-digit roomId; listing rooms is strictly scoped to memberUids.
+      allow get: if isSignedIn() && isValidId(roomId);
+      allow list: if isSignedIn() && (request.auth.uid in resource.data.memberUids);
+
+      allow create: if isSignedIn() &&
+                       isValidId(roomId) &&
+                       isValidRoom(incoming()) &&
+                       incoming().roomCode == roomId &&
+                       incoming().hostId == request.auth.uid &&
+                       incoming().memberUids.size() == 1 &&
+                       incoming().memberUids[0] == request.auth.uid &&
+                       incoming().status == 'waiting';
+
+      allow update: if isSignedIn() &&
+                       isValidId(roomId) &&
+                       isValidRoom(incoming()) &&
+                       incoming().roomCode == existing().roomCode &&
+                       incoming().hostId == existing().hostId &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         // Action 1: New player joins room by adding only themselves to memberUids (max 4)
+                         (
+                           !(request.auth.uid in existing().memberUids) &&
+                           existing().status in ['waiting', 'playing'] &&
+                           incoming().memberUids.size() == existing().memberUids.size() + 1 &&
+                           incoming().memberUids.hasAll(existing().memberUids) &&
+                           (request.auth.uid in incoming().memberUids) &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['memberUids', 'updatedAt'])
+                         ) ||
+                         // Action 2: Host configures or starts/restarts match
+                         (
+                           request.auth.uid == existing().hostId &&
+                           incoming().memberUids == existing().memberUids &&
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'nightNumber', 'difficulty', 'status',
+                             'doorClosed', 'lightOn', 'breakerFixed', 'tvDistracted', 'routerHacked',
+                             'fridgeRaided', 'friendsFridgeRaided', 'microwaveUsed', 'fireAlarmActive',
+                             'drawerLooted', 'energyDrinkUsed', 'carKeysCollected', 'ifoodCollected',
+                             'arcadePlayed', 'cleibitosLeft', 'resultMessage', 'updatedAt'
+                           ])
+                         ) ||
+                         // Action 3: Any active member updates shared 3D house state/objectives while playing
+                         (
+                           (request.auth.uid in existing().memberUids) &&
+                           existing().status == 'playing' &&
+                           incoming().memberUids == existing().memberUids &&
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'doorClosed', 'lightOn', 'breakerFixed', 'tvDistracted', 'routerHacked',
+                             'fridgeRaided', 'friendsFridgeRaided', 'microwaveUsed', 'fireAlarmActive',
+                             'drawerLooted', 'energyDrinkUsed', 'carKeysCollected', 'ifoodCollected',
+                             'arcadePlayed', 'cleibitosLeft', 'status', 'resultMessage', 'updatedAt'
+                           ])
+                         )
+                       );
+
+      allow delete: if isSignedIn() && isValidId(roomId) && request.auth.uid == existing().hostId;
+
+      match /players/{playerId} {
+        allow get: if isSignedIn() && isValidId(roomId) && isValidId(playerId) &&
+                      ((request.auth.uid in resource.data.memberUids) || request.auth.uid == playerId);
+        allow list: if isSignedIn() && (request.auth.uid in resource.data.memberUids);
+
+        allow create: if isSignedIn() &&
+                         isValidId(roomId) &&
+                         isValidId(playerId) &&
+                         request.auth.uid == playerId &&
+                         isValidPlayer(incoming()) &&
+                         incoming().userId == request.auth.uid &&
+                         (request.auth.uid in incoming().memberUids) &&
+                         exists(/databases/$(database)/documents/rooms/$(roomId)) &&
+                         (request.auth.uid in get(/databases/$(database)/documents/rooms/$(roomId)).data.memberUids);
+
+        allow update: if isSignedIn() &&
+                         isValidId(roomId) &&
+                         isValidId(playerId) &&
+                         isValidPlayer(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         (
+                           // Self telemetry & position update
+                           (
+                             request.auth.uid == playerId &&
+                             (request.auth.uid in incoming().memberUids) &&
+                             incoming().diff(existing()).affectedKeys().hasOnly([
+                               'displayName', 'memberUids', 'x', 'y', 'yaw', 'room',
+                               'hiding', 'alive', 'downed', 'battery', 'hunger',
+                               'lastAction', 'rescuedBy', 'updatedAt'
+                             ])
+                           ) ||
+                           // Co-op teammate revives a downed player!
+                           (
+                             request.auth.uid != playerId &&
+                             (request.auth.uid in existing().memberUids) &&
+                             existing().downed == true &&
+                             incoming().downed == false &&
+                             incoming().alive == true &&
+                             incoming().rescuedBy == request.auth.uid &&
+                             incoming().diff(existing()).affectedKeys().hasOnly([
+                               'downed', 'alive', 'rescuedBy', 'lastAction', 'updatedAt'
+                             ])
+                           )
+                         );
+
+        allow delete: if isSignedIn() && isValidId(roomId) && isValidId(playerId) && request.auth.uid == playerId;
+      }
+
+      match /events/{eventId} {
+        allow get: if isSignedIn() && isValidId(roomId) && isValidId(eventId) &&
+                      (request.auth.uid in resource.data.memberUids);
+        allow list: if isSignedIn() && (request.auth.uid in resource.data.memberUids);
+
+        allow create: if isSignedIn() &&
+                         isValidId(roomId) &&
+                         isValidId(eventId) &&
+                         isValidHelpEvent(incoming()) &&
+                         incoming().senderId == request.auth.uid &&
+                         (request.auth.uid in incoming().memberUids) &&
+                         exists(/databases/$(database)/documents/rooms/$(roomId)) &&
+                         (request.auth.uid in get(/databases/$(database)/documents/rooms/$(roomId)).data.memberUids);
+
+        allow update, delete: if false;
+      }
+    }
+  }
+}

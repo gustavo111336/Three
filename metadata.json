@@ -1,0 +1,6 @@
+{
+  "name": "Três da Manhã na Mãe",
+  "description": "Terror, fome, ter que sobreviver à mãe, no celular, câmeras, ver se ela levantou, e assaltar a geladeira.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

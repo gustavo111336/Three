@@ -1,0 +1,107 @@
+{
+  "entities": {
+    "MultiplayerRoom": {
+      "title": "MultiplayerRoom",
+      "description": "Shared 3D co-op game room synchronized via Firestore using a 4-digit room code.",
+      "type": "object",
+      "properties": {
+        "roomCode": { "type": "string", "description": "4-to-8 character room code." },
+        "hostId": { "type": "string", "description": "Firebase Auth UID of the room host." },
+        "hostName": { "type": "string", "description": "Display name of the host." },
+        "nightNumber": { "type": "integer", "description": "Campaign night (1..10)." },
+        "difficulty": { "type": "string", "enum": ["BABY", "EASY", "SURVIVOR", "HARD"] },
+        "status": { "type": "string", "enum": ["waiting", "playing", "won", "lost"] },
+        "memberUids": { "type": "array", "description": "Up to 4 member UIDs." },
+        "doorClosed": { "type": "boolean" },
+        "lightOn": { "type": "boolean" },
+        "breakerFixed": { "type": "boolean" },
+        "tvDistracted": { "type": "boolean" },
+        "routerHacked": { "type": "boolean" },
+        "fridgeRaided": { "type": "boolean" },
+        "friendsFridgeRaided": { "type": "boolean" },
+        "microwaveUsed": { "type": "boolean" },
+        "fireAlarmActive": { "type": "boolean" },
+        "drawerLooted": { "type": "boolean" },
+        "energyDrinkUsed": { "type": "boolean" },
+        "carKeysCollected": { "type": "boolean" },
+        "ifoodCollected": { "type": "boolean" },
+        "arcadePlayed": { "type": "boolean" },
+        "cleibitosLeft": { "type": "integer" },
+        "resultMessage": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on create." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update." }
+      },
+      "required": [
+        "roomCode", "hostId", "hostName", "nightNumber", "difficulty", "status", "memberUids",
+        "doorClosed", "lightOn", "breakerFixed", "tvDistracted", "routerHacked",
+        "fridgeRaided", "friendsFridgeRaided", "microwaveUsed", "fireAlarmActive",
+        "drawerLooted", "energyDrinkUsed", "carKeysCollected", "ifoodCollected",
+        "arcadePlayed", "cleibitosLeft", "resultMessage", "createdAt", "updatedAt"
+      ]
+    },
+    "RoomPlayer": {
+      "title": "RoomPlayer",
+      "description": "Real-time 3D player avatar position, room, survival stats, and downed rescue status.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "displayName": { "type": "string" },
+        "memberUids": { "type": "array" },
+        "x": { "type": "number" },
+        "y": { "type": "number" },
+        "yaw": { "type": "number" },
+        "room": { "type": "string" },
+        "hiding": { "type": "boolean" },
+        "alive": { "type": "boolean" },
+        "downed": { "type": "boolean" },
+        "battery": { "type": "integer" },
+        "hunger": { "type": "integer" },
+        "lastAction": { "type": "string" },
+        "rescuedBy": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId", "displayName", "memberUids", "x", "y", "yaw", "room",
+        "hiding", "alive", "downed", "battery", "hunger", "lastAction",
+        "rescuedBy", "createdAt", "updatedAt"
+      ]
+    },
+    "CoopHelpEvent": {
+      "title": "CoopHelpEvent",
+      "description": "Real-time co-op help action (transfer battery, share food, candy, cloak shield, distraction, revive, quick chat).",
+      "type": "object",
+      "properties": {
+        "senderId": { "type": "string" },
+        "senderName": { "type": "string" },
+        "targetUserId": { "type": "string" },
+        "memberUids": { "type": "array" },
+        "eventType": {
+          "type": "string",
+          "enum": ["CHAT", "GIVE_BATTERY", "GIVE_FOOD", "GIVE_CANDY", "GIVE_COINS", "SHIELD_CLOAK", "DISTRACT_FAMILY", "SOS_PING", "REVIVE"]
+        },
+        "amount": { "type": "integer" },
+        "message": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "senderId", "senderName", "targetUserId", "memberUids",
+        "eventType", "amount", "message", "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/rooms/{roomId}": {
+      "schema": { "$ref": "#/entities/MultiplayerRoom" },
+      "description": "Active multiplayer co-op rooms keyed by 4-digit room code."
+    },
+    "/rooms/{roomId}/players/{playerId}": {
+      "schema": { "$ref": "#/entities/RoomPlayer" },
+      "description": "Live 3D coordinates and health/downed status for each player in the room."
+    },
+    "/rooms/{roomId}/events/{eventId}": {
+      "schema": { "$ref": "#/entities/CoopHelpEvent" },
+      "description": "Append-only stream of co-op support transfers, distractions, revives, and chat alerts."
+    }
+  }
+}
