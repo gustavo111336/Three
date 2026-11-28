@@ -41,6 +41,7 @@ jobs:
       - name: Preparar debug.keystore, ambiente e google-services.json
         env:
           GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+          FIRESTORE_DATABASE_ID: ${{ secrets.FIRESTORE_DATABASE_ID }}
         run: |
           if [ -f debug.keystore.base64 ]; then
             tr -d '\r\n ' < debug.keystore.base64 | base64 -d > debug.keystore
@@ -55,6 +56,19 @@ jobs:
           fi
           if [ -n "$GOOGLE_SERVICES_JSON" ]; then
             printf '%s' "$GOOGLE_SERVICES_JSON" > app/google-services.json
+            if [ -n "$FIRESTORE_DATABASE_ID" ]; then
+              DB_ID="$FIRESTORE_DATABASE_ID"
+            elif grep -q '"gen-lang-client-0810550243"' app/google-services.json; then
+              DB_ID="ai-studio-android-threeocl-86bc72c0-e190-4fa3-be86-32fc1f131667"
+            else
+              DB_ID="(default)"
+            fi
+            cat << EOF > app/src/main/res/values/firebase_applet_config.xml
+          <?xml version="1.0" encoding="utf-8" standalone="no"?>
+          <resources>
+              <string name="firestore_database_id" translatable="false">${DB_ID}</string>
+          </resources>
+          EOF
           elif [ ! -f app/google-services.json ]; then
             cat << 'EOF' > app/google-services.json
           {
