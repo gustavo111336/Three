@@ -152,6 +152,9 @@ fun MainGameUI(state: GameState, viewModel: GameViewModel) {
         if (state.newBrotherActive) {
             EnzoMonsterOverlay(state, viewModel)
         }
+        if (state.isSleepParalyzed) {
+            SleepParalysisOverlay(state)
+        }
 
         // 2. ANALOG CAMCORDER HUD
         Box(

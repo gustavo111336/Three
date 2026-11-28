@@ -1132,6 +1132,22 @@ class GameViewModel(
                 val currentRoom = WorldMap3D.getRoomAt(px, py)
                 val nearbyProp = WorldMap3D.findNearestInteractable(px, py)
 
+                val enteredBedroom = st.playerRoom != Room.BEDROOM && currentRoom == Room.BEDROOM
+                var sleepParalyzed = st.isSleepParalyzed
+                var paralysisSec = st.sleepParalysisSeconds
+
+                if (enteredBedroom && st.currentNight >= 3 && !sleepParalyzed && (Random.nextFloat() < 0.45f || st.sanity < 70f)) {
+                    sleepParalyzed = true
+                    paralysisSec = 20
+                    audioManager.playJumpscareAlarm()
+                    addChatMessage("PARALISIA DO SONO! Ao voltar ao quarto (Noite ${st.currentNight}), seu corpo travou na cama por 20 segundos enquanto olhos com asas cercam você!")
+                }
+
+                if (sleepParalyzed) {
+                    px = st.playerX
+                    py = st.playerY
+                }
+
                 // Smooth 60 FPS NPC locomotion
                 val updatedNpcs = st.npcs.map { npc ->
                     if (npc.type == NpcType.GRANDMA && !st.isGrandmaAwake) {
@@ -1220,6 +1236,8 @@ class GameViewModel(
                         playerY = py,
                         playerRoom = currentRoom,
                         nearbyProp = nearbyProp,
+                        isSleepParalyzed = sleepParalyzed,
+                        sleepParalysisSeconds = paralysisSec,
                         headBobPhase = bobPhase,
                         cameraBobbingX = bobX,
                         cameraBobbingY = bobY,
@@ -1327,6 +1345,23 @@ class GameViewModel(
     private fun processSurvivalTick() {
         val st = _uiState.value
         if (st.isGameOver || st.hasWon || !st.isGameStarted) return
+
+        if (st.isSleepParalyzed) {
+            val nextSec = st.sleepParalysisSeconds - 1
+            if (nextSec <= 0) {
+                _uiState.update {
+                    it.copy(
+                        isSleepParalyzed = false,
+                        sleepParalysisSeconds = 0,
+                        sanity = minOf(100f, it.sanity + 10f)
+                    )
+                }
+                addChatMessage("Você conseguiu quebrar a paralisia do sono e recuperar o controle do seu corpo (+10% Sanidade).")
+            } else {
+                _uiState.update { it.copy(sleepParalysisSeconds = nextSec) }
+            }
+            return
+        }
 
         if (st.inChaseGame) {
             processChaseTick(st)
@@ -2081,19 +2116,27 @@ class GameViewModel(
     }
 
     private fun activateSmartTvDistraction() {
+        val st = _uiState.value
         val lr = WorldMap3D.getRoomCenter(Room.LIVING_ROOM)
-        _uiState.update { st ->
-            st.copy(
+        val restoreSanity = if (st.sanity < 75f) 15f else 0f
+        audioManager.playRadioStatic()
+        _uiState.update { cur ->
+            cur.copy(
                 tvDistracted = true,
-                coins = st.coins + 2,
-                npcs = st.npcs.map {
+                coins = cur.coins + 2,
+                sanity = minOf(100f, cur.sanity + restoreSanity),
+                npcs = cur.npcs.map {
                     if (it.type == NpcType.DAD || it.type == NpcType.GRANDPA) it.copy(targetX = lr.first, targetY = lr.second, speechBubble = "DESENHO?")
                     else it
                 }
             )
         }
         syncSharedHouseToCloud()
-        addChatMessage("SMART TV: Desenho no volume máximo na Sala! Pai e Vovô foram assistir! (+2 Moedas)")
+        if (restoreSanity > 0f) {
+            addChatMessage("SMART TV: Assistir à estática e desenhos na Sala acalmou sua mente alucinada (+15% Sanidade, +2 Moedas).")
+        } else {
+            addChatMessage("SMART TV: Desenho no volume máximo na Sala! Pai e Vovô foram assistir! (+2 Moedas)")
+        }
     }
 
     private fun grabEnergyDrink() {

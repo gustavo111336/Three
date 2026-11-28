@@ -864,23 +864,41 @@ private fun DrawScope.drawPhantomWatcher3D(
         nc.save()
         nc.clipRect(clipLeft, 0f, clipRight, size.height)
 
-        // Tall distorted shadow torso + void head
+        // Winged entity body & feathered wings ("olhos com asas")
         shapePaint.shader = null
         shapePaint.style = Paint.Style.FILL
-        shapePaint.color = android.graphics.Color.argb(225, 4, 2, 10)
-        nc.drawOval(screenX - spriteW * 0.28f + sway, topY + spriteH * 0.24f, screenX + spriteW * 0.28f + sway, floorY, shapePaint)
-        nc.drawCircle(screenX + sway, topY + spriteH * 0.18f, spriteW * 0.22f, shapePaint)
+        val wingFlap = sin(sysTime * 0.02f) * spriteW * 0.18f
+        shapePaint.color = android.graphics.Color.argb(215, 30, 8, 12)
+        nc.drawOval(screenX - spriteW * 0.85f - wingFlap, topY + spriteH * 0.12f, screenX - spriteW * 0.12f, topY + spriteH * 0.58f, shapePaint)
+        nc.drawOval(screenX + spriteW * 0.12f, topY + spriteH * 0.12f, screenX + spriteW * 0.85f + wingFlap, topY + spriteH * 0.58f, shapePaint)
 
-        // Piercing glowing white/red hallucination eyes
-        val eyePulse = 0.65f + 0.35f * sin(sysTime * 0.015f)
-        shapePaint.color = Color(1f, 0.16f, 0.16f, eyePulse).toArgb()
-        nc.drawCircle(screenX - spriteW * 0.08f + sway, topY + spriteH * 0.17f, (spriteW * 0.045f).coerceAtLeast(2.5f), shapePaint)
-        nc.drawCircle(screenX + spriteW * 0.08f + sway, topY + spriteH * 0.17f, (spriteW * 0.045f).coerceAtLeast(2.5f), shapePaint)
+        // Void central head
+        shapePaint.color = android.graphics.Color.argb(245, 8, 3, 6)
+        nc.drawCircle(screenX + sway, topY + spriteH * 0.28f, spriteW * 0.28f, shapePaint)
+
+        // Giant glowing blood-red iris with vertical slit pupil
+        val eyePulse = 0.70f + 0.30f * sin(sysTime * 0.025f)
+        shapePaint.color = Color(0.96f, 0.12f, 0.18f, eyePulse).toArgb()
+        nc.drawCircle(screenX + sway, topY + spriteH * 0.28f, spriteW * 0.14f, shapePaint)
+
+        shapePaint.color = android.graphics.Color.argb(255, 0, 0, 0)
+        nc.drawRect(screenX + sway - 3.5f, topY + spriteH * 0.18f, screenX + sway + 3.5f, topY + spriteH * 0.38f, shapePaint)
+
+        // Multiple smaller floating eyes around ("olhos por todo lugar")
+        for (i in 0 until 6) {
+            val angle = sysTime * 0.005f + i * 1.047f
+            val orbitX = screenX + cos(angle) * (spriteW * 0.65f)
+            val orbitY = topY + spriteH * 0.22f + sin(angle * 1.3f) * (spriteH * 0.42f)
+            shapePaint.color = android.graphics.Color.argb(230, 239, 68, 68)
+            nc.drawCircle(orbitX, orbitY, spriteW * 0.07f, shapePaint)
+            shapePaint.color = android.graphics.Color.argb(255, 0, 0, 0)
+            nc.drawCircle(orbitX, orbitY, spriteW * 0.025f, shapePaint)
+        }
 
         if (transformY < 9.5f) {
-            labelPaint.textSize = (spriteW * 0.14f).coerceIn(11f, 22f)
-            labelPaint.color = android.graphics.Color.argb(210, 239, 68, 68)
-            nc.drawText("ALUCINAÇÃO", screenX + sway, topY - 8f, labelPaint)
+            labelPaint.textSize = (spriteW * 0.13f).coerceIn(11f, 22f)
+            labelPaint.color = android.graphics.Color.argb(230, 239, 68, 68)
+            nc.drawText("OLHOS COM ASAS", screenX + sway, topY - 8f, labelPaint)
         }
         nc.restore()
     }
@@ -938,6 +956,24 @@ private fun DrawScope.drawAnalogHorrorPostFx(
                 h * 0.24f,
                 labelPaint
             )
+        }
+    }
+
+    if (sanity < 75f) {
+        val eyeCount = ((75f - sanity) / 10f).toInt().coerceIn(1, 10)
+        drawIntoCanvas { canvas ->
+            val nc = canvas.nativeCanvas
+            val p = android.graphics.Paint().apply { style = android.graphics.Paint.Style.FILL }
+            for (e in 0 until eyeCount) {
+                val ex = ((e * 1739L + sysTime / 45L) % (w.toInt())).toFloat()
+                val ey = ((e * 823L + (sysTime / 30L) * (e + 1)) % (h.toInt())).toFloat()
+                p.color = android.graphics.Color.argb((130 + e * 14).coerceAtMost(245), 239, 68, 68)
+                nc.drawOval(ex - 24f, ey - 14f, ex + 24f, ey + 14f, p)
+                p.color = android.graphics.Color.argb(255, 220, 20, 20)
+                nc.drawCircle(ex, ey, 9f, p)
+                p.color = android.graphics.Color.argb(255, 0, 0, 0)
+                nc.drawCircle(ex, ey, 3f, p)
+            }
         }
     }
 

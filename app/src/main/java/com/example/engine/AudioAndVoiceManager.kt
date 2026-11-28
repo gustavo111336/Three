@@ -39,10 +39,7 @@ class AudioAndVoiceManager(private val context: Context) {
     }
 
     fun speak(text: String, enabled: Boolean) {
-        if (!enabled || !isTtsReady) return
-        try {
-            tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "horror_tts_${System.currentTimeMillis()}")
-        } catch (_: Exception) {}
+        // Google voice removed per user request; text subtitles are displayed in chat/hud.
     }
 
     fun stopSpeaking() {

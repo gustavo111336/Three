@@ -352,6 +352,8 @@ data class GameState(
     val hauntingEventCount: Int = 0,
     val showPsychVideoFlash: Boolean = false,
     val psychVideoUsedOnce: Boolean = false,
+    val isSleepParalyzed: Boolean = false,
+    val sleepParalysisSeconds: Int = 0,
 
     // End States
     val isGameOver: Boolean = false,

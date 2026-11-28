@@ -684,3 +684,54 @@ fun WinScreen(state: GameState, viewModel: GameViewModel) {
         }
     }
 }
+
+@Composable
+fun SleepParalysisOverlay(state: GameState) {
+    val inf = rememberInfiniteTransition(label = "sleep_paralysis")
+    val alpha by inf.animateFloat(0.5f, 0.96f, infiniteRepeatable(tween(350), RepeatMode.Reverse), label = "paralysis_pulse")
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color.Black.copy(alpha = alpha)),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(
+            modifier = Modifier
+                .width(360.dp)
+                .background(HorrorVoid.copy(alpha = 0.92f), RoundedCornerShape(20.dp))
+                .border(2.5.dp, VhsRed, RoundedCornerShape(20.dp))
+                .padding(20.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Text(
+                text = "PARALISIA DO SONO",
+                fontFamily = OswaldFontFamily,
+                fontSize = 22.sp,
+                fontWeight = FontWeight.Bold,
+                color = VhsRed,
+                textAlign = TextAlign.Center
+            )
+            Text(
+                text = "Seu corpo travou na cama! Milhares de olhos com asas cercam o quarto no escuro absoluto...",
+                fontFamily = JetBrainsMonoFontFamily,
+                fontSize = 11.sp,
+                color = TextPrimary,
+                textAlign = TextAlign.Center
+            )
+            Text(
+                text = "${state.sleepParalysisSeconds}s restantes",
+                fontFamily = OswaldFontFamily,
+                fontSize = 32.sp,
+                fontWeight = FontWeight.Bold,
+                color = AmberWarning
+            )
+            LinearProgressIndicator(
+                progress = { (state.sleepParalysisSeconds / 20f).coerceIn(0f, 1f) },
+                color = VhsRed,
+                trackColor = HorrorCard,
+                modifier = Modifier.fillMaxWidth().height(10.dp).clip(RoundedCornerShape(5.dp))
+            )
+        }
+    }
+}
