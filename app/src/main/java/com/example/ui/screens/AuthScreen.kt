@@ -108,6 +108,15 @@ private tailrec fun Context.findActivity(): Activity? = when (this) {
     else -> null
 }
 
+private fun getWebClientId(context: Context): String {
+    return try {
+        val resId = context.resources.getIdentifier("default_web_client_id", "string", context.packageName)
+        if (resId != 0) context.getString(resId) else ""
+    } catch (_: Exception) {
+        ""
+    }
+}
+
 fun attemptAutoSignIn(
     context: Context,
     credentialManager: CredentialManager,
@@ -119,13 +128,8 @@ fun attemptAutoSignIn(
         onAuthSuccess()
         return
     }
-    val clientId = try {
-        context.getString(R.string.default_web_client_id)
-    } catch (_: Exception) {
-        onUnauthenticated()
-        return
-    }
-    if (clientId.isBlank() || clientId.startsWith("000000000000-")) {
+    val clientId = getWebClientId(context)
+    if (clientId.isBlank() || clientId == "placeholder" || clientId.startsWith("000000000000-")) {
         onUnauthenticated()
         return
     }
@@ -168,14 +172,9 @@ fun onGoogleSignInClicked(
     scope: CoroutineScope,
     onAuthCancelled: () -> Unit = {}
 ) {
-    val clientId = try {
-        context.getString(R.string.default_web_client_id)
-    } catch (_: Exception) {
+    val clientId = getWebClientId(context)
+    if (clientId.isBlank() || clientId == "placeholder" || clientId.startsWith("000000000000-")) {
         onAuthError("Configuração Google Sign-In ausente. Use Criar Conta ou Entrar sem Google acima.")
-        return
-    }
-    if (clientId.isBlank() || clientId.startsWith("000000000000-")) {
-        onAuthError("Este APK não possui chave Firebase Google vinculada. Use Criar Conta ou Entrar sem Google acima!")
         return
     }
     val activity = context.findActivity()
