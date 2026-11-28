@@ -670,14 +670,20 @@ fun SettingsScreen(state: GameState, viewModel: GameViewModel) {
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Text("CONTA GOOGLE CONECTADA", fontFamily = JetBrainsMonoFontFamily, fontSize = 10.sp, fontWeight = FontWeight.Bold, color = PhosphorCyan)
+                                Text(
+                                    text = if (state.isGoogleAuthUser) "CONTA GOOGLE CONECTADA" else "CONTA LOCAL CONECTADA",
+                                    fontFamily = JetBrainsMonoFontFamily,
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = PhosphorCyan
+                                )
                                 Text(state.activeCloudUserName.ifBlank { "Sobrevivente" }, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = TextPrimary)
                                 OutlinedButton(
-                                    onClick = { signOutFromFirebase(settingsCredManager, settingsScope) },
+                                    onClick = { signOutFromFirebase(settingsContext, settingsCredManager, settingsScope) },
                                     border = BorderStroke(1.dp, VhsRed),
                                     modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp).testTag("settings_sign_out_button")
                                 ) {
-                                    Text("SAIR DA CONTA GOOGLE", color = VhsRed, fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                                    Text("SAIR / TROCAR CONTA", color = VhsRed, fontWeight = FontWeight.Bold, fontSize = 11.sp)
                                 }
                             }
                         }

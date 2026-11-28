@@ -21,6 +21,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.auth.LocalAccountManager
 import com.example.ui.screens.AuthScreen
 import com.example.ui.screens.CreditsScreen
 import com.example.ui.screens.GameOverScreen
@@ -41,6 +42,12 @@ import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 
+private data class ActiveUserSession(
+    val uid: String,
+    val displayName: String,
+    val isGoogleAccount: Boolean
+)
+
 private fun FirebaseAuth.authStateFlow(): Flow<FirebaseUser?> = callbackFlow {
     val listener = FirebaseAuth.AuthStateListener { auth -> trySend(auth.currentUser) }
     addAuthStateListener(listener)
@@ -53,18 +60,36 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             MyApplicationTheme {
-                val currentUser by remember { Firebase.auth.authStateFlow() }
+                val context = LocalContext.current
+                val localAccountManager = remember { LocalAccountManager.getInstance(context) }
+                val firebaseUser by remember { Firebase.auth.authStateFlow() }
                     .collectAsStateWithLifecycle(initialValue = Firebase.auth.currentUser)
-                val user = currentUser
-                if (user == null) {
+                val localUser by localAccountManager.activeSession.collectAsStateWithLifecycle()
+
+                val session = when {
+                    firebaseUser != null -> ActiveUserSession(
+                        uid = firebaseUser!!.uid,
+                        displayName = firebaseUser!!.displayName ?: firebaseUser!!.email ?: "Sobrevivente",
+                        isGoogleAccount = true
+                    )
+                    localUser != null -> ActiveUserSession(
+                        uid = localUser!!.uid,
+                        displayName = localUser!!.username,
+                        isGoogleAccount = false
+                    )
+                    else -> null
+                }
+
+                if (session == null) {
                     AuthScreen(onAuthSuccess = {})
                 } else {
-                    key(user.uid) {
+                    key(session.uid) {
                         val gameViewModel: GameViewModel = viewModel(
-                            key = user.uid,
+                            key = session.uid,
                             factory = GameViewModel.factory(
-                                userId = user.uid,
-                                userName = user.displayName ?: user.email ?: "Sobrevivente"
+                                userId = session.uid,
+                                userName = session.displayName,
+                                isGoogleUser = session.isGoogleAccount
                             )
                         )
                         ThreeOClockApp(gameViewModel = gameViewModel)

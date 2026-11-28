@@ -322,6 +322,7 @@ data class GameState(
     val multiplayerStatusText: String = "Aguardando conexão...",
     val activeCloudUserId: String = "",
     val activeCloudUserName: String = "Sobrevivente",
+    val isGoogleAuthUser: Boolean = false,
     val roomMemberUids: List<String> = emptyList(),
     val myRoomsHistory: List<com.example.network.MultiplayerRoom> = emptyList(),
     val coopPlayer: CoopPlayerState = CoopPlayerState(),

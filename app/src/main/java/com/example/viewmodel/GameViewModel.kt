@@ -52,11 +52,16 @@ class GameViewModel(
     val audioManager: AudioAndVoiceManager,
     private val mpRepo: FirebaseMultiplayerRepository,
     val currentUserId: String,
-    val currentUserName: String
+    val currentUserName: String,
+    val isGoogleUser: Boolean = false
 ) : ViewModel() {
 
     companion object {
-        fun factory(userId: String, userName: String): ViewModelProvider.Factory = viewModelFactory {
+        fun factory(
+            userId: String,
+            userName: String,
+            isGoogleUser: Boolean = false
+        ): ViewModelProvider.Factory = viewModelFactory {
             initializer {
                 val app = checkNotNull(this[APPLICATION_KEY]) {
                     "APPLICATION_KEY missing from CreationExtras"
@@ -69,7 +74,8 @@ class GameViewModel(
                     audioManager = audio,
                     mpRepo = repo,
                     currentUserId = userId,
-                    currentUserName = userName.ifBlank { "Sobrevivente" }
+                    currentUserName = userName.ifBlank { "Sobrevivente" },
+                    isGoogleUser = isGoogleUser
                 )
             }
         }
@@ -78,7 +84,8 @@ class GameViewModel(
     private val _uiState = MutableStateFlow(
         GameState(
             activeCloudUserId = currentUserId,
-            activeCloudUserName = currentUserName
+            activeCloudUserName = currentUserName,
+            isGoogleAuthUser = isGoogleUser
         )
     )
     val uiState: StateFlow<GameState> = _uiState
@@ -109,7 +116,8 @@ class GameViewModel(
             it.copy(
                 localIpAddress = lanManager.getLocalIpAddress(),
                 activeCloudUserId = currentUserId,
-                activeCloudUserName = currentUserName
+                activeCloudUserName = currentUserName,
+                isGoogleAuthUser = isGoogleUser
             )
         }
         observeMyCloudRooms()
@@ -192,7 +200,7 @@ class GameViewModel(
     }
 
     private fun observeMyCloudRooms() {
-        if (currentUserId.isBlank()) return
+        if (!isGoogleUser || currentUserId.isBlank()) return
         myRoomsJob?.cancel()
         myRoomsJob = viewModelScope.launch {
             mpRepo.observeMyActiveRooms()
@@ -221,6 +229,14 @@ class GameViewModel(
 
     // --- REAL ONLINE CLOUD MULTIPLAYER (FIREBASE FIRESTORE) ---
     fun createMultiplayerLobby() {
+        if (!isGoogleUser) {
+            _uiState.update {
+                it.copy(
+                    multiplayerStatusText = "Salas Online na Nuvem exigem Conta Google. Troque para Conta Google ou use LAN Wi-Fi / Bot!"
+                )
+            }
+            return
+        }
         val code = (1000..9999).random().toString()
         val st = _uiState.value
         _uiState.update {
@@ -258,6 +274,14 @@ class GameViewModel(
     }
 
     fun joinMultiplayerLobby(code: String) {
+        if (!isGoogleUser) {
+            _uiState.update {
+                it.copy(
+                    multiplayerStatusText = "Salas Online na Nuvem exigem Conta Google. Troque para Conta Google ou use LAN Wi-Fi!"
+                )
+            }
+            return
+        }
         val cleanCode = code.trim()
         if (cleanCode.length != 4) return
         _uiState.update {
@@ -902,6 +926,7 @@ class GameViewModel(
                 localIpAddress = prev.localIpAddress,
                 activeCloudUserId = prev.activeCloudUserId,
                 activeCloudUserName = prev.activeCloudUserName,
+                isGoogleAuthUser = prev.isGoogleAuthUser,
                 roomMemberUids = prev.roomMemberUids,
                 myRoomsHistory = prev.myRoomsHistory,
                 coopPlayer = prev.coopPlayer,

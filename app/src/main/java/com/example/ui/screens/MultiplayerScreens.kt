@@ -148,7 +148,7 @@ fun MultiplayerSetupScreen(state: GameState, viewModel: GameViewModel) {
                     }
                 }
                 OutlinedButton(
-                    onClick = { signOutFromFirebase(credentialManager, scope) },
+                    onClick = { signOutFromFirebase(context, credentialManager, scope) },
                     border = BorderStroke(1.dp, HorrorBorder),
                     modifier = Modifier.defaultMinSize(minHeight = 48.dp).testTag("mp_sign_out_button")
                 ) {
@@ -239,6 +239,13 @@ fun MultiplayerSetupScreen(state: GameState, viewModel: GameViewModel) {
                     }
 
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (!state.isGoogleAuthUser) {
+                            Text(
+                                text = "Conta local ativa: salas na Nuvem exigem Google, mas você pode treinar com Bot ou usar LAN Wi-Fi!",
+                                fontSize = 10.sp,
+                                color = AmberWarning
+                            )
+                        }
                         Button(
                             onClick = { viewModel.createMultiplayerLobby() },
                             colors = ButtonDefaults.buttonColors(containerColor = CoopIndigo),

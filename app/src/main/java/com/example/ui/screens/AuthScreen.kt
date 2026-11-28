@@ -2,6 +2,7 @@ package com.example.ui.screens
 
 import android.app.Activity
 import android.content.Context
+import android.content.ContextWrapper
 import android.util.Log
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -11,7 +12,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -23,16 +24,24 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountCircle
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -46,6 +55,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -54,13 +67,17 @@ import androidx.credentials.CredentialManager
 import androidx.credentials.CustomCredential
 import androidx.credentials.GetCredentialRequest
 import androidx.credentials.exceptions.GetCredentialCancellationException
+import androidx.credentials.exceptions.GetCredentialException
 import com.example.R
+import com.example.auth.LocalAccountManager
 import com.example.engine.ChineloVectorIcon
 import com.example.engine.Horror3DMenuBackdrop
 import com.example.engine.TurntableCharacter3D
 import com.example.model.NpcType
 import com.example.ui.theme.AmberWarning
+import com.example.ui.theme.CoopIndigo
 import com.example.ui.theme.HorrorBorder
+import com.example.ui.theme.HorrorCard
 import com.example.ui.theme.HorrorObsidian
 import com.example.ui.theme.HorrorSurface
 import com.example.ui.theme.HorrorVoid
@@ -85,6 +102,12 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withContext
 
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
+}
+
 fun attemptAutoSignIn(
     context: Context,
     credentialManager: CredentialManager,
@@ -92,13 +115,21 @@ fun attemptAutoSignIn(
     onUnauthenticated: () -> Unit,
     scope: CoroutineScope
 ) {
-    if (Firebase.auth.currentUser != null) {
+    if (Firebase.auth.currentUser != null || LocalAccountManager.getInstance(context).activeSession.value != null) {
         onAuthSuccess()
         return
     }
     val clientId = try {
         context.getString(R.string.default_web_client_id)
     } catch (_: Exception) {
+        onUnauthenticated()
+        return
+    }
+    if (clientId.isBlank() || clientId.startsWith("000000000000-")) {
+        onUnauthenticated()
+        return
+    }
+    val activity = context.findActivity() ?: run {
         onUnauthenticated()
         return
     }
@@ -113,7 +144,7 @@ fun attemptAutoSignIn(
 
     scope.launch {
         try {
-            val cred = credentialManager.getCredential(context as Activity, request).credential
+            val cred = credentialManager.getCredential(activity, request).credential
             if (cred is CustomCredential && cred.type == TYPE_GOOGLE_ID_TOKEN_CREDENTIAL) {
                 val token = GoogleIdTokenCredential.createFrom(cred.data).idToken
                 Firebase.auth.signInWithCredential(GoogleAuthProvider.getCredential(token, null)).await()
@@ -140,23 +171,50 @@ fun onGoogleSignInClicked(
     val clientId = try {
         context.getString(R.string.default_web_client_id)
     } catch (_: Exception) {
-        onAuthError("Configuração Google Sign-In ausente (default_web_client_id).")
+        onAuthError("Configuração Google Sign-In ausente. Use Criar Conta ou Entrar sem Google acima.")
         return
     }
+    if (clientId.isBlank() || clientId.startsWith("000000000000-")) {
+        onAuthError("Este APK não possui chave Firebase Google vinculada. Use Criar Conta ou Entrar sem Google acima!")
+        return
+    }
+    val activity = context.findActivity()
+    if (activity == null) {
+        onAuthError("Não foi possível abrir o seletor Google nesta tela. Use Criar Conta / Login acima.")
+        return
+    }
+
     val signInOption = GetSignInWithGoogleOption.Builder(serverClientId = clientId).build()
-    val request = GetCredentialRequest.Builder()
+    val primaryRequest = GetCredentialRequest.Builder()
         .addCredentialOption(signInOption)
         .build()
 
     scope.launch {
         try {
-            val cred = credentialManager.getCredential(context as Activity, request).credential
+            val cred = try {
+                credentialManager.getCredential(activity, primaryRequest).credential
+            } catch (cancel: GetCredentialCancellationException) {
+                throw cancel
+            } catch (primaryErr: GetCredentialException) {
+                Log.w("Auth", "Primary Google Sign-In failed, trying fallback GoogleIdOption: ${primaryErr.message}")
+                val fallbackOption = GetGoogleIdOption.Builder()
+                    .setFilterByAuthorizedAccounts(false)
+                    .setServerClientId(clientId)
+                    .setAutoSelectEnabled(false)
+                    .build()
+                val fallbackRequest = GetCredentialRequest.Builder()
+                    .addCredentialOption(fallbackOption)
+                    .build()
+                credentialManager.getCredential(activity, fallbackRequest).credential
+            }
+
             if (cred is CustomCredential && cred.type == TYPE_GOOGLE_ID_TOKEN_CREDENTIAL) {
                 val token = GoogleIdTokenCredential.createFrom(cred.data).idToken
                 Firebase.auth.signInWithCredential(GoogleAuthProvider.getCredential(token, null)).await()
+                LocalAccountManager.getInstance(context).logout()
                 onAuthSuccess()
             } else {
-                onAuthError("Tipo de credencial inesperado.")
+                onAuthError("Tipo de credencial inesperado. Tente Criar Conta / Login local acima.")
             }
         } catch (e: GetCredentialCancellationException) {
             Log.w("Auth", "Google Sign-In cancelled or dismissed: ${e.message}", e)
@@ -165,24 +223,40 @@ fun onGoogleSignInClicked(
             throw e
         } catch (e: Exception) {
             Log.e("Auth", "Google Sign-In failed", e)
-            onAuthError(e.localizedMessage ?: "Falha ao entrar com Google.")
+            val raw = e.localizedMessage.orEmpty()
+            val friendly = when {
+                raw.contains("16:") || raw.contains("Cannot find a matching credential", ignoreCase = true) ||
+                    raw.contains("NoCredentialException", ignoreCase = true) ->
+                    "Nenhuma conta Google disponível ou autorizada neste celular/emulador. Use Criar Conta / Entrar sem Google acima!"
+                raw.contains("10:") || raw.contains("DEVELOPER_ERROR", ignoreCase = true) ->
+                    "Assinatura SHA-1 do APK não autorizada no Google Sign-In. Use Criar Conta / Entrar sem Google acima!"
+                else ->
+                    "Falha no Google ($raw). Você pode entrar normalmente usando Criar Conta ou Entrar sem Google!"
+            }
+            onAuthError(friendly)
         }
     }
 }
 
 fun signOutFromFirebase(
+    context: Context,
     credentialManager: CredentialManager,
     scope: CoroutineScope,
     onSignOutComplete: () -> Unit = {}
 ) {
+    LocalAccountManager.getInstance(context).logout()
     scope.launch {
         withContext(NonCancellable) {
             try {
-                credentialManager.clearCredentialState(ClearCredentialStateRequest())
+                if (Firebase.auth.currentUser != null) {
+                    credentialManager.clearCredentialState(ClearCredentialStateRequest())
+                }
             } catch (e: Exception) {
                 Log.w("Auth", "Failed to clear credential state: ${e.message}")
             } finally {
-                Firebase.auth.signOut()
+                if (Firebase.auth.currentUser != null) {
+                    Firebase.auth.signOut()
+                }
                 onSignOutComplete()
             }
         }
@@ -194,22 +268,65 @@ fun AuthScreen(onAuthSuccess: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val credentialManager = remember { CredentialManager.create(context) }
+    val localAccountManager = remember { LocalAccountManager.getInstance(context) }
 
-    var isLoading by remember { mutableStateOf(true) }
+    var isGoogleLoading by remember { mutableStateOf(false) }
+    var isRegisterMode by remember { mutableStateOf(false) }
+    var usernameInput by remember { mutableStateOf("") }
+    var passwordInput by remember { mutableStateOf("") }
+    var confirmPasswordInput by remember { mutableStateOf("") }
+    var showPassword by remember { mutableStateOf(false) }
     var errorMsg by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(Unit) {
         attemptAutoSignIn(
             context = context,
             credentialManager = credentialManager,
+            onAuthSuccess = onAuthSuccess,
+            onUnauthenticated = {},
+            scope = scope
+        )
+    }
+
+    val handleLocalSubmit: () -> Unit = {
+        errorMsg = null
+        val res = if (isRegisterMode) {
+            localAccountManager.registerAccount(
+                rawUsername = usernameInput,
+                password = passwordInput,
+                confirmPassword = confirmPasswordInput
+            )
+        } else {
+            localAccountManager.loginAccount(
+                rawUsername = usernameInput,
+                password = passwordInput
+            )
+        }
+        res.onSuccess {
+            onAuthSuccess()
+        }.onFailure { err ->
+            errorMsg = err.localizedMessage ?: "Falha na autenticação local."
+        }
+    }
+
+    val handleGoogleSignIn: () -> Unit = {
+        errorMsg = null
+        isGoogleLoading = true
+        onGoogleSignInClicked(
+            context = context,
+            credentialManager = credentialManager,
             onAuthSuccess = {
-                isLoading = false
+                isGoogleLoading = false
                 onAuthSuccess()
             },
-            onUnauthenticated = {
-                isLoading = false
+            onAuthError = { msg ->
+                isGoogleLoading = false
+                errorMsg = msg
             },
-            scope = scope
+            scope = scope,
+            onAuthCancelled = {
+                isGoogleLoading = false
+            }
         )
     }
 
@@ -225,83 +342,79 @@ fun AuthScreen(onAuthSuccess: () -> Unit) {
             modifier = Modifier
                 .fillMaxSize()
                 .safeDrawingPadding()
-                .padding(18.dp),
+                .padding(16.dp),
             contentAlignment = Alignment.Center
         ) {
-            val isWide = maxWidth >= 600.dp
+            val isWide = maxWidth >= 640.dp
             Card(
-                colors = CardDefaults.cardColors(containerColor = HorrorObsidian.copy(alpha = 0.90f)),
+                colors = CardDefaults.cardColors(containerColor = HorrorObsidian.copy(alpha = 0.92f)),
                 border = BorderStroke(1.5.dp, VhsRed.copy(alpha = 0.72f)),
                 shape = RoundedCornerShape(20.dp),
-                modifier = Modifier.widthIn(max = 780.dp)
+                modifier = Modifier.widthIn(max = 860.dp)
             ) {
                 if (isWide) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(20.dp),
+                            .padding(18.dp),
                         horizontalArrangement = Arrangement.spacedBy(18.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        AuthDioramaCard(modifier = Modifier.weight(0.95f).height(280.dp))
-                        AuthTerminalColumn(
-                            isLoading = isLoading,
-                            errorMsg = errorMsg,
-                            onSignIn = {
-                                errorMsg = null
-                                isLoading = true
-                                onGoogleSignInClicked(
-                                    context = context,
-                                    credentialManager = credentialManager,
-                                    onAuthSuccess = {
-                                        isLoading = false
-                                        onAuthSuccess()
-                                    },
-                                    onAuthError = { msg ->
-                                        isLoading = false
-                                        errorMsg = msg
-                                    },
-                                    scope = scope,
-                                    onAuthCancelled = {
-                                        isLoading = false
-                                    }
-                                )
-                            },
-                            modifier = Modifier.weight(1.2f)
-                        )
+                        AuthDioramaCard(modifier = Modifier.weight(0.85f).height(340.dp))
+                        Column(
+                            modifier = Modifier
+                                .weight(1.25f)
+                                .verticalScroll(rememberScrollState())
+                        ) {
+                            AuthTerminalColumn(
+                                isGoogleLoading = isGoogleLoading,
+                                isRegisterMode = isRegisterMode,
+                                usernameInput = usernameInput,
+                                passwordInput = passwordInput,
+                                confirmPasswordInput = confirmPasswordInput,
+                                showPassword = showPassword,
+                                errorMsg = errorMsg,
+                                onToggleMode = { register ->
+                                    isRegisterMode = register
+                                    errorMsg = null
+                                },
+                                onUsernameChange = { usernameInput = it },
+                                onPasswordChange = { passwordInput = it },
+                                onConfirmPasswordChange = { confirmPasswordInput = it },
+                                onToggleShowPassword = { showPassword = !showPassword },
+                                onLocalSubmit = handleLocalSubmit,
+                                onGoogleSignIn = handleGoogleSignIn,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
                     }
                 } else {
                     Column(
                         modifier = Modifier
-                            .padding(20.dp)
+                            .padding(18.dp)
                             .verticalScroll(rememberScrollState()),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
-                        AuthDioramaCard(modifier = Modifier.fillMaxWidth().height(190.dp))
+                        AuthDioramaCard(modifier = Modifier.fillMaxWidth().height(168.dp))
                         AuthTerminalColumn(
-                            isLoading = isLoading,
+                            isGoogleLoading = isGoogleLoading,
+                            isRegisterMode = isRegisterMode,
+                            usernameInput = usernameInput,
+                            passwordInput = passwordInput,
+                            confirmPasswordInput = confirmPasswordInput,
+                            showPassword = showPassword,
                             errorMsg = errorMsg,
-                            onSignIn = {
+                            onToggleMode = { register ->
+                                isRegisterMode = register
                                 errorMsg = null
-                                isLoading = true
-                                onGoogleSignInClicked(
-                                    context = context,
-                                    credentialManager = credentialManager,
-                                    onAuthSuccess = {
-                                        isLoading = false
-                                        onAuthSuccess()
-                                    },
-                                    onAuthError = { msg ->
-                                        isLoading = false
-                                        errorMsg = msg
-                                    },
-                                    scope = scope,
-                                    onAuthCancelled = {
-                                        isLoading = false
-                                    }
-                                )
                             },
+                            onUsernameChange = { usernameInput = it },
+                            onPasswordChange = { passwordInput = it },
+                            onConfirmPasswordChange = { confirmPasswordInput = it },
+                            onToggleShowPassword = { showPassword = !showPassword },
+                            onLocalSubmit = handleLocalSubmit,
+                            onGoogleSignIn = handleGoogleSignIn,
                             modifier = Modifier.fillMaxWidth()
                         )
                     }
@@ -361,44 +474,169 @@ private fun AuthDioramaCard(modifier: Modifier = Modifier) {
 
 @Composable
 private fun AuthTerminalColumn(
-    isLoading: Boolean,
+    isGoogleLoading: Boolean,
+    isRegisterMode: Boolean,
+    usernameInput: String,
+    passwordInput: String,
+    confirmPasswordInput: String,
+    showPassword: Boolean,
     errorMsg: String?,
-    onSignIn: () -> Unit,
+    onToggleMode: (Boolean) -> Unit,
+    onUsernameChange: (String) -> Unit,
+    onPasswordChange: (String) -> Unit,
+    onConfirmPasswordChange: (String) -> Unit,
+    onToggleShowPassword: () -> Unit,
+    onLocalSubmit: () -> Unit,
+    onGoogleSignIn: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     Column(
         modifier = modifier,
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            ChineloVectorIcon(size = 36.dp)
+            ChineloVectorIcon(size = 34.dp)
             Text(
                 text = "TRÊS DA MANHÃ NA MÃE",
                 fontFamily = OswaldFontFamily,
                 fontWeight = FontWeight.Bold,
-                fontSize = 26.sp,
+                fontSize = 24.sp,
                 color = TextPrimary
             )
         }
 
         Text(
-            text = "TERMINAL 3D ANALÓGICO • MULTIPLAYER ONLINE",
+            text = "ENTRE COM SUA CONTA OU CRIE UM PERFIL SEM GOOGLE",
             fontFamily = JetBrainsMonoFontFamily,
-            fontSize = 11.sp,
+            fontSize = 10.sp,
             color = PhosphorCyan,
             textAlign = TextAlign.Center
         )
 
-        Text(
-            text = "Entre com sua conta Google para criar salas por código na nuvem, jogar em 3D com amigos, resgatar aliados caídos e compartilhar bateria ou comida.",
-            fontSize = 13.sp,
-            color = TextSecondary,
-            textAlign = TextAlign.Center
+        // Login / Criar Conta Tabs
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Button(
+                onClick = { onToggleMode(false) },
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = if (!isRegisterMode) CoopIndigo else HorrorCard
+                ),
+                shape = RoundedCornerShape(10.dp),
+                modifier = Modifier
+                    .weight(1f)
+                    .defaultMinSize(minHeight = 48.dp)
+                    .testTag("tab_login_button")
+            ) {
+                Text(
+                    text = "ENTRAR (LOGIN)",
+                    fontFamily = OswaldFontFamily,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = TextPrimary
+                )
+            }
+            Button(
+                onClick = { onToggleMode(true) },
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = if (isRegisterMode) PhosphorGreen.copy(alpha = 0.85f) else HorrorCard
+                ),
+                shape = RoundedCornerShape(10.dp),
+                modifier = Modifier
+                    .weight(1f)
+                    .defaultMinSize(minHeight = 48.dp)
+                    .testTag("tab_register_button")
+            ) {
+                Text(
+                    text = "CRIAR CONTA",
+                    fontFamily = OswaldFontFamily,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = if (isRegisterMode) HorrorVoid else TextPrimary
+                )
+            }
+        }
+
+        val fieldColors = OutlinedTextFieldDefaults.colors(
+            focusedBorderColor = PhosphorCyan,
+            unfocusedBorderColor = HorrorBorder,
+            focusedTextColor = TextPrimary,
+            unfocusedTextColor = TextPrimary,
+            focusedLabelColor = PhosphorCyan,
+            unfocusedLabelColor = TextSecondary
         )
+
+        OutlinedTextField(
+            value = usernameInput,
+            onValueChange = onUsernameChange,
+            label = { Text("Nome de Usuário") },
+            placeholder = { Text("Ex: Sobrevivente03") },
+            leadingIcon = { Icon(Icons.Default.Person, contentDescription = null, tint = PhosphorCyan) },
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+            colors = fieldColors,
+            shape = RoundedCornerShape(10.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("local_username_input")
+        )
+
+        OutlinedTextField(
+            value = passwordInput,
+            onValueChange = onPasswordChange,
+            label = { Text("Senha") },
+            placeholder = { Text("Mínimo 4 caracteres") },
+            leadingIcon = { Icon(Icons.Default.Lock, contentDescription = null, tint = PhosphorCyan) },
+            trailingIcon = {
+                TextButton(
+                    onClick = onToggleShowPassword,
+                    modifier = Modifier.defaultMinSize(minHeight = 48.dp)
+                ) {
+                    Text(
+                        text = if (showPassword) "OCULTAR" else "VER",
+                        fontFamily = JetBrainsMonoFontFamily,
+                        fontSize = 10.sp,
+                        color = PhosphorCyan
+                    )
+                }
+            },
+            visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
+            keyboardOptions = KeyboardOptions(
+                keyboardType = KeyboardType.Password,
+                imeAction = if (isRegisterMode) ImeAction.Next else ImeAction.Done
+            ),
+            singleLine = true,
+            colors = fieldColors,
+            shape = RoundedCornerShape(10.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("local_password_input")
+        )
+
+        if (isRegisterMode) {
+            OutlinedTextField(
+                value = confirmPasswordInput,
+                onValueChange = onConfirmPasswordChange,
+                label = { Text("Confirmar Senha") },
+                leadingIcon = { Icon(Icons.Default.Lock, contentDescription = null, tint = PhosphorGreen) },
+                visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
+                keyboardOptions = KeyboardOptions(
+                    keyboardType = KeyboardType.Password,
+                    imeAction = ImeAction.Done
+                ),
+                singleLine = true,
+                colors = fieldColors,
+                shape = RoundedCornerShape(10.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("local_confirm_password_input")
+            )
+        }
 
         errorMsg?.let { err ->
             Card(
@@ -416,45 +654,84 @@ private fun AuthTerminalColumn(
             }
         }
 
-        Spacer(modifier = Modifier.height(2.dp))
-
         Button(
-            onClick = onSignIn,
-            enabled = !isLoading,
+            onClick = onLocalSubmit,
+            enabled = !isGoogleLoading,
             colors = ButtonDefaults.buttonColors(containerColor = VhsRed),
             shape = RoundedCornerShape(12.dp),
             modifier = Modifier
                 .fillMaxWidth()
-                .height(54.dp)
+                .height(50.dp)
+                .testTag("local_auth_submit_button")
+        ) {
+            Icon(
+                imageVector = Icons.Default.Person,
+                contentDescription = null,
+                tint = TextPrimary
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(
+                text = if (isRegisterMode) "CRIAR CONTA E JOGAR" else "ENTRAR SEM GOOGLE",
+                fontFamily = OswaldFontFamily,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Bold
+            )
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            HorizontalDivider(modifier = Modifier.weight(1f), color = HorrorBorder)
+            Text(
+                text = "OU NUVEM GOOGLE",
+                fontFamily = JetBrainsMonoFontFamily,
+                fontSize = 10.sp,
+                color = TextSecondary
+            )
+            HorizontalDivider(modifier = Modifier.weight(1f), color = HorrorBorder)
+        }
+
+        OutlinedButton(
+            onClick = onGoogleSignIn,
+            enabled = !isGoogleLoading,
+            border = BorderStroke(1.dp, PhosphorCyan.copy(alpha = 0.7f)),
+            shape = RoundedCornerShape(12.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(48.dp)
                 .testTag("google_sign_in_button")
         ) {
-            if (isLoading) {
+            if (isGoogleLoading) {
                 CircularProgressIndicator(
-                    modifier = Modifier.size(22.dp),
-                    color = TextPrimary,
+                    modifier = Modifier.size(20.dp),
+                    color = PhosphorCyan,
                     strokeWidth = 2.dp
                 )
             } else {
                 Icon(
                     imageVector = Icons.Default.AccountCircle,
                     contentDescription = "Entrar com Google",
-                    tint = TextPrimary
+                    tint = PhosphorCyan
                 )
-                Spacer(modifier = Modifier.width(10.dp))
+                Spacer(modifier = Modifier.width(8.dp))
                 Text(
-                    text = "ENTRAR COM GOOGLE",
+                    text = "ENTRAR COM CONTA GOOGLE",
                     fontFamily = OswaldFontFamily,
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.Bold
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = PhosphorCyan
                 )
             }
         }
 
         Text(
-            text = "SALAS 100% EM NUVEM • SEM PNGS ESTÁTICOS",
+            text = "CONTA LOCAL: SOLO + LAN WI-FI • CONTA GOOGLE: SALAS ONLINE NA NUVEM",
             fontFamily = JetBrainsMonoFontFamily,
             fontSize = 9.sp,
-            color = PhosphorGreen
+            color = PhosphorGreen,
+            textAlign = TextAlign.Center
         )
     }
 }
