@@ -219,32 +219,62 @@ fun MainMenuScreen(state: GameState, viewModel: GameViewModel) {
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     NIGHT_CAMPAIGNS.forEach { cfg ->
+                        val isNight11 = cfg.nightNumber == 11
+                        val isLockedSecret11 = isNight11 && !state.unlockedSecretNight11
                         val isSel = state.currentNight == cfg.nightNumber
+                        val cardBg = when {
+                            isLockedSecret11 -> HorrorCard.copy(alpha = 0.40f)
+                            isSel && isNight11 -> Color(0xFF581C87).copy(alpha = 0.55f)
+                            isSel -> VhsRed.copy(alpha = 0.28f)
+                            isNight11 -> Color(0xFF3B0764).copy(alpha = 0.50f)
+                            else -> HorrorSurface.copy(alpha = 0.92f)
+                        }
+                        val cardBorder = when {
+                            isLockedSecret11 -> HorrorBorder.copy(alpha = 0.45f)
+                            isSel && isNight11 -> PhosphorCyan
+                            isSel -> VhsRed
+                            isNight11 -> AmberWarning.copy(alpha = 0.7f)
+                            else -> HorrorBorder
+                        }
+
                         Card(
-                            colors = CardDefaults.cardColors(
-                                containerColor = if (isSel) VhsRed.copy(alpha = 0.28f) else HorrorSurface.copy(alpha = 0.92f)
-                            ),
-                            border = BorderStroke(if (isSel) 2.dp else 1.dp, if (isSel) VhsRed else HorrorBorder),
+                            colors = CardDefaults.cardColors(containerColor = cardBg),
+                            border = BorderStroke(if (isSel) 2.dp else 1.dp, cardBorder),
                             shape = RoundedCornerShape(10.dp),
                             modifier = Modifier
-                                .width(134.dp)
+                                .width(138.dp)
                                 .defaultMinSize(minHeight = 56.dp)
-                                .clickable { viewModel.selectNight(cfg.nightNumber) }
+                                .clickable {
+                                    if (isLockedSecret11) {
+                                        viewModel.audioManager.playGlitchBeep()
+                                    } else {
+                                        viewModel.selectNight(cfg.nightNumber)
+                                    }
+                                }
                                 .testTag("night_${cfg.nightNumber}_card")
                         ) {
                             Column(modifier = Modifier.padding(9.dp)) {
                                 Text(
-                                    text = "NOITE ${cfg.nightNumber}",
+                                    text = when {
+                                        isLockedSecret11 -> "NOITE 11 (???)"
+                                        isNight11 -> "NOITE SECRETA 11"
+                                        else -> "NOITE ${cfg.nightNumber}"
+                                    },
                                     fontFamily = OswaldFontFamily,
-                                    fontSize = 14.sp,
+                                    fontSize = 13.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = if (isSel) VhsRed else PhosphorCyan
+                                    color = when {
+                                        isLockedSecret11 -> TextMuted
+                                        isNight11 -> if (isSel) PhosphorCyan else AmberWarning
+                                        isSel -> VhsRed
+                                        else -> PhosphorCyan
+                                    }
                                 )
                                 Text(
-                                    text = cfg.title,
+                                    text = if (isLockedSecret11) "Atrás da Geladeira" else cfg.title,
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = TextPrimary,
+                                    color = if (isLockedSecret11) TextMuted else TextPrimary,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
@@ -316,10 +346,10 @@ fun MainMenuScreen(state: GameState, viewModel: GameViewModel) {
                         Icon(Icons.Default.PlayArrow, contentDescription = "Jogar Noite ${state.currentNight}")
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
-                            text = "INICIAR NOITE ${state.currentNight}",
+                            text = if (state.currentNight == 11) "JOGAR MUNDO BUGADO (11)" else "INICIAR NOITE ${state.currentNight}",
                             fontFamily = OswaldFontFamily,
                             fontWeight = FontWeight.Bold,
-                            fontSize = 16.sp
+                            fontSize = 15.sp
                         )
                     }
 

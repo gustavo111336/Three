@@ -303,7 +303,7 @@ class GameViewModel(
             val res = mpRepo.joinRoom(cleanCode, currentUserName)
             res.onSuccess { room ->
                 val isHost = room.hostId == currentUserId
-                val nightCfg = NightObjectivesHelper.configFor(room.nightNumber.toInt().coerceIn(1, 10))
+                val nightCfg = NightObjectivesHelper.configFor(room.nightNumber.toInt().coerceIn(1, 11))
                 val diff = Difficulty.entries.firstOrNull { it.name == room.difficulty } ?: Difficulty.SURVIVOR
                 _uiState.update {
                     it.copy(
@@ -387,7 +387,7 @@ class GameViewModel(
         _uiState.update { st ->
             st.copy(
                 roomMemberUids = room.memberUids,
-                currentNight = room.nightNumber.toInt().coerceIn(1, 10),
+                currentNight = room.nightNumber.toInt().coerceIn(1, 11),
                 difficulty = diff,
                 isDoorClosed = if (st.isGameStarted) room.doorClosed else st.isDoorClosed,
                 isLightOn = if (st.isGameStarted) room.lightOn else st.isLightOn,
@@ -854,7 +854,7 @@ class GameViewModel(
     fun startGame(syncFromRoom: MultiplayerRoom? = null) {
         stopAllLoops()
         val prev = _uiState.value
-        val targetNight = syncFromRoom?.nightNumber?.toInt()?.coerceIn(1, 10) ?: prev.currentNight
+        val targetNight = syncFromRoom?.nightNumber?.toInt()?.coerceIn(1, 11) ?: prev.currentNight
         val targetDiff = syncFromRoom?.let { r -> Difficulty.entries.firstOrNull { it.name == r.difficulty } } ?: prev.difficulty
         val cfg = NightObjectivesHelper.configFor(targetNight)
         val spawn = WorldMap3D.getRoomCenter(cfg.startRoom)
@@ -865,6 +865,9 @@ class GameViewModel(
         val introMessages = mutableListOf(
             "NOITE ${cfg.nightNumber} — ${cfg.title.uppercase()}: ${cfg.objectiveSummary}"
         )
+        if (cfg.nightNumber == 11) {
+            introMessages.add("ANOMALIA DIMENSIONAL: O espaço-tempo colapsou! Móveis flutuam fora de lugar, olhos com asas vigiam o vazio e a casa inteira está bugada!")
+        }
         if (cfg.blackoutStart) {
             introMessages.add("APAGÃO! O disjuntor no Porão caiu — use a lanterna para religar!")
         }
@@ -955,6 +958,8 @@ class GameViewModel(
 
         if (cfg.nightNumber == 2) {
             audioManager.speak("Noite dois. Meia noite. O Enzo está no rádio guiando você pela rua escura!", prev.ttsEnabled)
+        } else if (cfg.nightNumber == 11) {
+            audioManager.speak("Aviso dimensional! Você entrou no Acima da Realidade! Tudo está bugado e fora do lugar!", prev.ttsEnabled)
         } else if (cfg.blackoutStart) {
             audioManager.speak("Atenção! Apagão geral! Desça até o porão para religar o disjuntor!", prev.ttsEnabled)
         }
@@ -1133,6 +1138,23 @@ class GameViewModel(
 
                 val currentRoom = WorldMap3D.getRoomAt(px, py)
                 val nearbyProp = WorldMap3D.findNearestInteractable(px, py)
+
+                // Secret Night 11 Discovery: Behind the Kitchen Fridge on Night 10!
+                if (st.currentNight == 10 && !st.unlockedSecretNight11 && currentRoom == Room.KITCHEN && px in 19.6f..21.8f && py in 5.6f..6.9f) {
+                    audioManager.playJumpscareAlarm()
+                    addChatMessage("PORTAL SECRETO ATRÁS DA GELADEIRA! Você encontrou a passagem dimensional! A NOITE 11 foi desbloqueada no Menu e você foi transportado para ela!")
+                    _uiState.update {
+                        it.copy(
+                            unlockedSecretNight11 = true,
+                            highestUnlockedNight = maxOf(it.highestUnlockedNight, 11),
+                            currentNight = 11
+                        )
+                    }
+                    viewModelScope.launch {
+                        delay(400L)
+                        startGame()
+                    }
+                }
 
                 val enteredBedroom = st.playerRoom != Room.BEDROOM && currentRoom == Room.BEDROOM
                 var sleepParalyzed = st.isSleepParalyzed

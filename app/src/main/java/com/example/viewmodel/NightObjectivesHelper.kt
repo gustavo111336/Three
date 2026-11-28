@@ -59,7 +59,7 @@ object NightObjectivesHelper {
                 ObjectiveStep("Jogar Console na Casa dos Amigos", state.arcadePlayed)
             )
             11 -> listOf(
-                ObjectiveStep("Sobreviver ao Mundo Bugado (06:00 AM)", state.timeMinutes >= 420 || state.hasWon),
+                ObjectiveStep("SobreviverSobreviver ao Mundo Bugado (06:00 AM)", state.timeMinutes >= 420 || state.hasWon),
                 ObjectiveStep("Alcançar a Saída Dimensional", state.playerRoom == Room.DARK_STREET)
             )
             else -> listOf(

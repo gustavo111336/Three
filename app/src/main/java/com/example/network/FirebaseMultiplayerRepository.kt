@@ -231,7 +231,7 @@ class FirebaseMultiplayerRepository(private val db: FirebaseFirestore) {
             val uid = requireUserId()
             require(isValidRoomCode(roomCode)) { "Código de sala inválido" }
             val cleanName = safeName(hostName)
-            val night = nightNumber.coerceIn(1, 10).toLong()
+            val night = nightNumber.coerceIn(1, 11).toLong()
             val payload = mapOf(
                 "roomCode" to roomCode,
                 "hostId" to uid,
@@ -388,7 +388,7 @@ class FirebaseMultiplayerRepository(private val db: FirebaseFirestore) {
             require(isValidRoomCode(roomCode)) { "Código de sala inválido" }
             db.collection("rooms").document(roomCode).update(
                 mapOf(
-                    "nightNumber" to nightNumber.coerceIn(1, 10).toLong(),
+                    "nightNumber" to nightNumber.coerceIn(1, 11).toLong(),
                     "difficulty" to difficulty.name,
                     "status" to "playing",
                     "doorClosed" to false,

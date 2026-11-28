@@ -33,6 +33,7 @@ private sealed class RenderBillboard(val distSq: Float) {
     class PropBill(val prop: WorldProp, distSq: Float) : RenderBillboard(distSq)
     class NpcBill(val npc: NpcEntity, distSq: Float) : RenderBillboard(distSq)
     class PhantomBill(val x: Float, val y: Float, distSq: Float) : RenderBillboard(distSq)
+    class WingedEyeBill(val x: Float, val y: Float, val floatOffset: Float, val wingPhase: Float, val scale: Float, distSq: Float) : RenderBillboard(distSq)
 }
 
 @Composable
@@ -87,8 +88,10 @@ fun FirstPerson3DViewport(
             else -> 0.07f
         }
 
+        val isGlitchNight = state.currentNight == 11
+
         // 1. 3D Ceiling / Night Sky & Perspective Textured Floor
-        drawCeilingAndFloor(w, h, horizonY, state.playerRoom, baseAmbient, state.isFlashlightOn, sysTime)
+        drawCeilingAndFloor(w, h, horizonY, state.playerRoom, baseAmbient, state.isFlashlightOn, sysTime, isGlitchNight)
 
         val dirX = cos(state.playerYaw)
         val dirY = sin(state.playerYaw)
@@ -162,8 +165,10 @@ fun FirstPerson3DViewport(
             wallX -= kotlin.math.floor(wallX)
 
             val wallHeightFactor = if (hit == 7) 0.72f else 0.94f // Outdoor fences are shorter so night sky shows!
-            val lineHeight = (h * wallHeightFactor) / perpWallDist
-            val drawStart = horizonY - lineHeight * 0.5f + (if (hit == 7) lineHeight * 0.14f else 0f)
+            val glitchDistort = if (isGlitchNight) sin(sysTime * 0.007f + i * 0.16f) * (h * 0.08f) else 0f
+            val lineHeight = (h * wallHeightFactor) / perpWallDist + glitchDistort
+            val glitchFloat = if (isGlitchNight) sin(sysTime * 0.004f + mapX * 1.7f + mapY * 1.1f) * 18f else 0f
+            val drawStart = horizonY - lineHeight * 0.5f + (if (hit == 7) lineHeight * 0.14f else 0f) + glitchFloat
             val xPos = i * colW + camOffsetX
 
             val centerFactor = (1f - abs(cameraX) * 1.9f).coerceIn(0f, 1f)
@@ -191,6 +196,20 @@ fun FirstPerson3DViewport(
             val litR = ((nightTintR + dreadShift) * light * seam).coerceIn(0f, 1f)
             val litG = ((nightTintG * (1f - dreadShift * 0.4f)) * light * seam).coerceIn(0f, 1f)
             val litB = ((nightTintB * (1f - dreadShift * 0.4f)) * light * seam).coerceIn(0f, 1f)
+
+            // 3D Chromatic Aberration & Glitched reality wall slices in Night 11
+            if (isGlitchNight && i % 3 == 0) {
+                drawRect(
+                    color = Color(0xFF06B6D4).copy(alpha = 0.28f),
+                    topLeft = Offset(xPos - 3.2f, drawStart),
+                    size = Size(colW + 1.2f, lineHeight)
+                )
+                drawRect(
+                    color = Color(0xFFF43F5E).copy(alpha = 0.28f),
+                    topLeft = Offset(xPos + 3.2f, drawStart),
+                    size = Size(colW + 1.2f, lineHeight)
+                )
+            }
 
             drawRect(
                 color = Color(litR, litG, litB, 1f),
@@ -227,11 +246,74 @@ fun FirstPerson3DViewport(
         }
 
         // 3. Z-Sort 3D Props, Family Volumetric 3D Characters, and Coop Friend
-        val billboards = ArrayList<RenderBillboard>(32)
+        val billboards = ArrayList<RenderBillboard>(48)
         for (prop in WorldMap3D.worldProps) {
-            val dx = prop.x - state.playerX
-            val dy = prop.y - state.playerY
-            billboards.add(RenderBillboard.PropBill(prop, dx * dx + dy * dy))
+            var px = prop.x
+            var py = prop.y
+            if (isGlitchNight) {
+                // Night 11: All furniture and props out of place ("tudo fora do lugar")!
+                when (prop.type) {
+                    PropType.FRIDGE -> { px = 10.5f; py = 13.0f } // Fridge in Living Room
+                    PropType.SMART_TV -> { px = 10.5f; py = 21.0f } // TV in Dark Street
+                    PropType.PARENTS_BED -> { px = 18.8f; py = 8.0f } // Parents Bed in Kitchen
+                    PropType.MICROWAVE -> { px = 10.5f; py = 8.4f } // Microwave in Hallway
+                    PropType.CAR_KEYS -> { px = 3.8f; py = 2.5f } // Car keys in Bathroom
+                    PropType.CURSED_PAINTING -> { px = 3.8f; py = 7.5f } // Cursed Painting in Bedroom
+                    PropType.CLOSET -> { px = 18.8f; py = 17.5f } // Closet in Garage
+                    PropType.PC_MONITOR -> { px = 3.8f; py = 13.2f } // PC in Basement
+                    PropType.LANDLINE_PHONE -> { px = 10.5f; py = 2.5f } // Phone in Sister Room
+                    PropType.ARCADE_CONSOLE -> { px = 2.5f; py = 7.5f } // Arcade in Bedroom
+                    PropType.FIRE_ALARM -> { px = 4.5f; py = 13.2f } // Fire Alarm in Basement
+                    PropType.ROUTER -> { px = 4.2f; py = 2.5f } // Router in Bathroom
+                    PropType.POWER_BREAKER -> { px = 17.5f; py = 8.0f } // Power Breaker in Kitchen
+                    PropType.KITCHEN_SINK -> { px = 18.8f; py = 13.2f } // Kitchen Sink in Parents Room
+                    PropType.OLD_RADIO -> { px = 8.5f; py = 21.0f } // Old Radio in Dark Street
+                    PropType.ENERGY_STASH -> { px = 20.8f; py = 7.5f } // Energy stash in Kitchen
+                    PropType.DELIVERY_BOX -> { px = 10.5f; py = 13.5f } // Delivery box in Living Room
+                    PropType.HAUNTED_MIRROR -> { px = 10.5f; py = 7.5f } // Mirror in Hallway
+                    PropType.MEDICINE_CABINET -> { px = 2.5f; py = 8.5f } // Meds in Bedroom
+                    else -> {
+                        px = (prop.x + sin(prop.y * 3.1f) * 2.2f).coerceIn(1.5f, 26f)
+                        py = (prop.y + cos(prop.x * 2.7f) * 2.2f).coerceIn(1.5f, 22f)
+                    }
+                }
+            }
+            val dx = px - state.playerX
+            val dy = py - state.playerY
+            billboards.add(RenderBillboard.PropBill(prop.copy(x = px, y = py), dx * dx + dy * dy))
+        }
+
+        // Floating Winged Eyes in 3D ("olhos com asas") for Night 11 or sleep paralysis!
+        if (isGlitchNight || state.isSleepParalyzed) {
+            val eyeAnchors = listOf(
+                3.8f to 8.4f,   // Bedroom
+                10.5f to 8.4f,  // Hallway
+                18.8f to 8.0f,  // Kitchen
+                10.5f to 13.2f, // Living room
+                3.8f to 13.2f,  // Basement
+                10.5f to 21.2f, // Dark Street
+                10.5f to 2.5f,  // Sister room
+                18.8f to 13.2f  // Parents room
+            )
+            for ((idx, pos) in eyeAnchors.withIndex()) {
+                val angle = sysTime * 0.0008f + idx * 0.78f
+                val ex = pos.first + sin(angle) * 1.5f
+                val ey = pos.second + cos(angle) * 1.5f
+                val edx = ex - state.playerX
+                val edy = ey - state.playerY
+                val wingPhase = (sysTime * 0.018f + idx * 1.4f)
+                val floatOffset = sin(sysTime * 0.003f + idx * 1.1f) * 0.25f - 0.20f
+                billboards.add(
+                    RenderBillboard.WingedEyeBill(
+                        x = ex,
+                        y = ey,
+                        floatOffset = floatOffset,
+                        wingPhase = wingPhase,
+                        scale = 0.9f + (idx % 3) * 0.25f,
+                        distSq = edx * edx + edy * edy
+                    )
+                )
+            }
         }
         for (npc in state.npcs) {
             val dx = npc.x - state.playerX
@@ -276,17 +358,19 @@ fun FirstPerson3DViewport(
 
         val invDet = 1f / (planeX * dirY - dirX * planeY)
 
-        // 4. Render Z-Buffered Procedural 3D Props, Family Characters & Phantom Hallucinations
+        // 4. Render Z-Buffered Procedural 3D Props, Family Characters, Phantom Hallucinations & Winged Eyes
         for (item in billboards) {
             val wx = when (item) {
                 is RenderBillboard.PropBill -> item.prop.x
                 is RenderBillboard.NpcBill -> item.npc.x
                 is RenderBillboard.PhantomBill -> item.x
+                is RenderBillboard.WingedEyeBill -> item.x
             }
             val wy = when (item) {
                 is RenderBillboard.PropBill -> item.prop.y
                 is RenderBillboard.NpcBill -> item.npc.y
                 is RenderBillboard.PhantomBill -> item.y
+                is RenderBillboard.WingedEyeBill -> item.y
             }
 
             val dx = wx - state.playerX
@@ -312,6 +396,10 @@ fun FirstPerson3DViewport(
                 is RenderBillboard.PhantomBill -> {
                     spriteW = baseScaleH * 0.68f
                     spriteH = baseScaleH * 1.08f
+                }
+                is RenderBillboard.WingedEyeBill -> {
+                    spriteW = baseScaleH * 1.15f * item.scale
+                    spriteH = baseScaleH * 0.80f * item.scale
                 }
             }
 
@@ -391,6 +479,21 @@ fun FirstPerson3DViewport(
                         labelPaint = labelPaint
                     )
                 }
+                is RenderBillboard.WingedEyeBill -> {
+                    drawProceduralWingedEye3D(
+                        screenX = screenX,
+                        horizonY = horizonY + item.floatOffset * (h * 0.35f),
+                        spriteW = spriteW,
+                        spriteH = spriteH,
+                        transformY = transformY,
+                        clipLeft = clipLeft,
+                        clipRight = clipRight,
+                        wingPhase = item.wingPhase,
+                        sysTime = sysTime,
+                        shapePaint = shapePaint,
+                        labelPaint = labelPaint
+                    )
+                }
             }
         }
 
@@ -447,7 +550,8 @@ fun FirstPerson3DViewport(
             sanity = state.sanity,
             whisperText = state.phantomWhisperText,
             sysTime = sysTime,
-            labelPaint = labelPaint
+            labelPaint = labelPaint,
+            isGlitchNight = isGlitchNight
         )
     }
 }
@@ -475,8 +579,65 @@ private fun DrawScope.drawCeilingAndFloor(
     room: Room,
     ambient: Float,
     flashlightOn: Boolean,
-    sysTime: Long
+    sysTime: Long,
+    isGlitchNight: Boolean = false
 ) {
+    if (isGlitchNight) {
+        // Night 11: Dimensional Vortex Sky & Glitched Cyber Abyss Floor!
+        val vortexPulse = 0.5f + 0.5f * sin(sysTime * 0.003f)
+        val ceilTop = Color(0xFF2E0854)
+        val ceilBottom = Color(0xFF090014)
+        drawRect(
+            brush = Brush.verticalGradient(listOf(ceilTop, ceilBottom), startY = 0f, endY = horizonY),
+            topLeft = Offset.Zero,
+            size = Size(w, horizonY)
+        )
+        // Cosmic dimensional cracks and falling matrix glitch code
+        for (i in 0 until 24) {
+            val cx = ((i * 197 + (sysTime / 30L)) % (w.toInt())).toFloat()
+            val cy = ((i * 131 + (sysTime / 20L)) % (horizonY.toInt().coerceAtLeast(10))).toFloat()
+            val color = if (i % 2 == 0) Color(0xFFEC4899) else Color(0xFF06B6D4)
+            drawRect(
+                color = color.copy(alpha = 0.35f * vortexPulse + 0.2f),
+                topLeft = Offset(cx, cy),
+                size = Size(if (i % 3 == 0) 18f else 6f, 3f)
+            )
+        }
+
+        // Glitched Cosmic Abyss Floor
+        val floorTop = Color(0xFF0F001A)
+        val floorBottom = Color(0xFF4C0519)
+        val floorEnd = h.coerceAtLeast(horizonY + 2f)
+        drawRect(
+            brush = Brush.verticalGradient(listOf(floorTop, floorBottom), startY = horizonY, endY = floorEnd),
+            topLeft = Offset(0f, horizonY),
+            size = Size(w, (h - horizonY).coerceAtLeast(0f))
+        )
+        // Surreal glowing perspective grid
+        val floorSpan = (h - horizonY).coerceAtLeast(1f)
+        for (p in -6..6) {
+            val startX = w * 0.5f + p * (w * 0.04f) + sin(sysTime * 0.005f + p) * 12f
+            val endX = w * 0.5f + p * (w * 0.26f) + sin(sysTime * 0.005f + p) * 24f
+            val gridColor = if (p % 2 == 0) Color(0xFF06B6D4) else Color(0xFFEC4899)
+            drawLine(
+                color = gridColor.copy(alpha = 0.18f + 0.10f * vortexPulse),
+                start = Offset(startX, horizonY),
+                end = Offset(endX, h),
+                strokeWidth = 2.5f
+            )
+        }
+        for (row in 1..6) {
+            val frac = (row * row) / 36f
+            val py = horizonY + floorSpan * frac
+            drawLine(
+                color = Color(0xFFF43F5E).copy(alpha = 0.20f + 0.12f * vortexPulse),
+                start = Offset(0f, py),
+                end = Offset(w, py),
+                strokeWidth = 2f
+            )
+        }
+        return
+    }
     val isOutdoors = room == Room.DARK_STREET || room == Room.BACKYARD
     val ceilTop = when {
         isOutdoors -> Color(0xFF02040D)
@@ -588,7 +749,9 @@ private fun DrawScope.drawProceduralProp3D(
     shapePaint: Paint,
     labelPaint: Paint
 ) {
-    val floorY = horizonY + (size.height * 0.46f) / transformY
+    val isGlitch = state.currentNight == 11
+    val floatZ = if (isGlitch) sin(sysTime * 0.0035f + prop.x * 2.8f) * (spriteH * 0.38f) - (spriteH * 0.28f) else 0f
+    val floorY = horizonY + (size.height * 0.46f) / transformY + floatZ
     val topY = floorY - spriteH
     val left = screenX - spriteW * 0.5f
     val right = screenX + spriteW * 0.5f
@@ -601,6 +764,11 @@ private fun DrawScope.drawProceduralProp3D(
         // Floor shadow
         shapePaint.color = android.graphics.Color.argb((140 * light).toInt(), 0, 0, 0)
         nc.drawOval(left - spriteW * 0.1f, floorY - spriteH * 0.06f, right + spriteW * 0.1f, floorY + spriteH * 0.08f, shapePaint)
+
+        if (isGlitch) {
+            shapePaint.color = android.graphics.Color.argb(130, 236, 72, 153)
+            nc.drawRoundRect(left - 4f, topY - 4f, right + 4f, floorY + 4f, 12f, 12f, shapePaint)
+        }
 
         val accent = prop.type.accentColor
         val depthShift = spriteW * 0.14f
@@ -904,6 +1072,110 @@ private fun DrawScope.drawPhantomWatcher3D(
     }
 }
 
+private fun DrawScope.drawProceduralWingedEye3D(
+    screenX: Float,
+    horizonY: Float,
+    spriteW: Float,
+    spriteH: Float,
+    transformY: Float,
+    clipLeft: Float,
+    clipRight: Float,
+    wingPhase: Float,
+    sysTime: Long,
+    shapePaint: Paint,
+    labelPaint: Paint
+) {
+    val floorY = horizonY + (size.height * 0.46f) / transformY
+    val topY = floorY - spriteH
+    val eyeCenterY = topY + spriteH * 0.45f
+    val eyeRadius = spriteW * 0.22f
+
+    drawIntoCanvas { canvas ->
+        val nc = canvas.nativeCanvas
+        nc.save()
+        nc.clipRect(clipLeft, 0f, clipRight, size.height)
+
+        // 1. Volumetric Floor Shadow
+        shapePaint.color = android.graphics.Color.argb(85, 0, 0, 0)
+        nc.drawOval(screenX - eyeRadius * 1.8f, floorY - 6f, screenX + eyeRadius * 1.8f, floorY + 6f, shapePaint)
+
+        // 2. Feathered Wings (Dynamic 3D Flapping)
+        val flapAngle = sin(wingPhase) * 0.45f
+        shapePaint.style = Paint.Style.FILL
+
+        // Left Wing
+        nc.save()
+        nc.translate(screenX - eyeRadius * 0.65f, eyeCenterY)
+        nc.rotate(-32f + flapAngle * 42f)
+        for (f in 0..3) {
+            val fLen = spriteW * (0.64f - f * 0.08f)
+            val fWidth = spriteH * 0.16f
+            val fOffset = -f * (fWidth * 0.55f)
+            shapePaint.color = if (f % 2 == 0) android.graphics.Color.argb(220, 32, 10, 18) else android.graphics.Color.argb(240, 16, 4, 10)
+            nc.drawOval(-fLen, fOffset - fWidth * 0.5f, 0f, fOffset + fWidth * 0.5f, shapePaint)
+            shapePaint.color = android.graphics.Color.argb(130, 220, 38, 38)
+            nc.drawLine(-fLen * 0.88f, fOffset, 0f, fOffset, shapePaint)
+        }
+        nc.restore()
+
+        // Right Wing
+        nc.save()
+        nc.translate(screenX + eyeRadius * 0.65f, eyeCenterY)
+        nc.rotate(32f - flapAngle * 42f)
+        for (f in 0..3) {
+            val fLen = spriteW * (0.64f - f * 0.08f)
+            val fWidth = spriteH * 0.16f
+            val fOffset = -f * (fWidth * 0.55f)
+            shapePaint.color = if (f % 2 == 0) android.graphics.Color.argb(220, 32, 10, 18) else android.graphics.Color.argb(240, 16, 4, 10)
+            nc.drawOval(0f, fOffset - fWidth * 0.5f, fLen, fOffset + fWidth * 0.5f, shapePaint)
+            shapePaint.color = android.graphics.Color.argb(130, 220, 38, 38)
+            nc.drawLine(0f, fOffset, fLen * 0.88f, fOffset, shapePaint)
+        }
+        nc.restore()
+
+        // 3. Central Eyeball with Red Veins
+        shapePaint.color = android.graphics.Color.argb(245, 238, 225, 228)
+        nc.drawCircle(screenX, eyeCenterY, eyeRadius, shapePaint)
+
+        shapePaint.color = android.graphics.Color.argb(170, 220, 38, 38)
+        shapePaint.strokeWidth = 2.2f
+        for (v in 0 until 8) {
+            val vAngle = v * (Math.PI / 4.0)
+            val vx1 = screenX + cos(vAngle).toFloat() * (eyeRadius * 0.5f)
+            val vy1 = eyeCenterY + sin(vAngle).toFloat() * (eyeRadius * 0.5f)
+            val vx2 = screenX + cos(vAngle).toFloat() * eyeRadius
+            val vy2 = eyeCenterY + sin(vAngle).toFloat() * eyeRadius
+            nc.drawLine(vx1, vy1, vx2, vy2, shapePaint)
+        }
+
+        // 4. Glowing Iris
+        val pulse = 0.85f + 0.15f * sin(sysTime * 0.015f)
+        shapePaint.color = Color(0.92f, 0.15f, 0.25f, pulse).toArgb()
+        nc.drawCircle(screenX, eyeCenterY, eyeRadius * 0.54f, shapePaint)
+
+        shapePaint.color = Color(0.98f, 0.40f, 0.15f, pulse).toArgb()
+        nc.drawCircle(screenX, eyeCenterY, eyeRadius * 0.36f, shapePaint)
+
+        // 5. Vertical Tracking Pupil
+        shapePaint.color = android.graphics.Color.argb(255, 0, 0, 0)
+        val pupilW = eyeRadius * 0.13f
+        val pupilH = eyeRadius * 0.42f
+        nc.drawOval(screenX - pupilW, eyeCenterY - pupilH, screenX + pupilW, eyeCenterY + pupilH, shapePaint)
+
+        // 6. Corneal Glint
+        shapePaint.color = android.graphics.Color.argb(230, 255, 255, 255)
+        nc.drawCircle(screenX - eyeRadius * 0.22f, eyeCenterY - eyeRadius * 0.22f, eyeRadius * 0.11f, shapePaint)
+
+        // Label in 3D
+        if (transformY < 8.5f) {
+            labelPaint.textSize = (spriteW * 0.13f).coerceIn(11f, 22f)
+            labelPaint.color = android.graphics.Color.argb(240, 248, 113, 113)
+            nc.drawText("OLHO COM ASAS 3D", screenX, topY - 8f, labelPaint)
+        }
+        nc.restore()
+    }
+}
+
 private fun DrawScope.drawAnalogHorrorPostFx(
     w: Float,
     h: Float,
@@ -912,13 +1184,14 @@ private fun DrawScope.drawAnalogHorrorPostFx(
     sanity: Float,
     whisperText: String?,
     sysTime: Long,
-    labelPaint: Paint
+    labelPaint: Paint,
+    isGlitchNight: Boolean = false
 ) {
-    val lineStep = 10f
+    val lineStep = if (isGlitchNight) 6f else 10f
     var y = 0f
     while (y < h) {
         drawLine(
-            color = Color.Black.copy(alpha = 0.12f),
+            color = if (isGlitchNight && ((y / 6f).toInt() % 4 == 0)) Color(0xFFEC4899).copy(alpha = 0.22f) else Color.Black.copy(alpha = 0.12f),
             start = Offset(0f, y),
             end = Offset(w, y),
             strokeWidth = 1.4f
@@ -927,17 +1200,20 @@ private fun DrawScope.drawAnalogHorrorPostFx(
     }
 
     val sanityStress = ((82f - sanity).coerceAtLeast(0f) / 82f).coerceIn(0f, 1f)
-    val intensity = maxOf(dangerLevel, (noiseLevel - 45f).coerceAtLeast(0f) / 55f, sanityStress * 0.92f).coerceIn(0f, 1f)
+    val intensity = maxOf(dangerLevel, (noiseLevel - 45f).coerceAtLeast(0f) / 55f, sanityStress * 0.92f, if (isGlitchNight) 0.65f else 0f).coerceIn(0f, 1f)
     if (intensity > 0.08f) {
-        val glitchCount = (intensity * 9).toInt().coerceAtLeast(1)
+        val glitchCount = (intensity * (if (isGlitchNight) 16 else 9)).toInt().coerceAtLeast(1)
         for (g in 0 until glitchCount) {
             val seed = ((sysTime / 55L) + g * 31L) % 997L
             val gy = (seed / 997f) * h
             val gh = 4f + (seed % 14)
             val shift = ((seed % 42) - 21) * intensity
             drawRect(
-                color = if (g % 2 == 0) Color(0xFFEF4444).copy(alpha = 0.25f * intensity)
-                else Color(0xFF38BDF8).copy(alpha = 0.22f * intensity),
+                color = when {
+                    isGlitchNight && g % 3 == 0 -> Color(0xFFA855F7).copy(alpha = 0.38f)
+                    g % 2 == 0 -> Color(0xFFEF4444).copy(alpha = 0.25f * intensity)
+                    else -> Color(0xFF38BDF8).copy(alpha = 0.22f * intensity)
+                },
                 topLeft = Offset(shift, gy),
                 size = Size(w, gh)
             )
@@ -945,11 +1221,16 @@ private fun DrawScope.drawAnalogHorrorPostFx(
     }
 
     // Subliminal Psychological Horror Flash Text
-    val activeSubliminal = whisperText ?: if (sanity < 68f && ((sysTime / 290L) % 6L == 0L)) "NÃO SE MEXA... ELA ESTÁ OUVINDO" else null
+    val activeSubliminal = whisperText ?: when {
+        isGlitchNight && ((sysTime / 320L) % 3L == 0L) -> "0x3AM // REALIDADE CORROMPIDA // TUDO FORA DO LUGAR"
+        isGlitchNight && ((sysTime / 320L) % 3L == 1L) -> "ANOMALIA: ENCONTRE A SAÍDA NA RUA ESCURA!"
+        sanity < 68f && ((sysTime / 290L) % 6L == 0L) -> "NÃO SE MEXA... ELA ESTÁ OUVINDO"
+        else -> null
+    }
     if (activeSubliminal != null) {
         drawIntoCanvas { canvas ->
             labelPaint.textSize = (minOf(w, h) * 0.048f).coerceIn(18f, 38f)
-            labelPaint.color = android.graphics.Color.argb(165, 248, 113, 113)
+            labelPaint.color = if (isGlitchNight) android.graphics.Color.argb(220, 236, 72, 153) else android.graphics.Color.argb(165, 248, 113, 113)
             canvas.nativeCanvas.drawText(
                 activeSubliminal,
                 w * 0.5f + sin(sysTime * 0.03f) * 10f,
