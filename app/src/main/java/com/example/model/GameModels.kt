@@ -165,6 +165,7 @@ data class GameState(
     val currentView: String = "MAIN_MENU",
     val currentNight: Int = 1,
     val highestUnlockedNight: Int = 10,
+    val unlockedSecretNight11: Boolean = false,
     val difficulty: Difficulty = Difficulty.SURVIVOR,
     val isGameStarted: Boolean = false,
 
@@ -372,7 +373,8 @@ val NIGHT_CAMPAIGNS: List<NightConfig> = listOf(
     NightConfig(7, "Cleibitos & Chaves", "Missão silenciosa na Garagem.", 120, 360, Room.BEDROOM, false, 1.2f, 1.3f, "Remova todos os Cleibitos, pegue as Chaves na Garagem e ative o Alarme."),
     NightConfig(8, "Entrega do iFood", "O motoboy deixou na Rua Escura!", 0, 240, Room.BEDROOM, false, 1.2f, 1.35f, "Pegue o Energético no Banheiro, busque a Caixa iFood na Rua e volte ao Quarto."),
     NightConfig(9, "Cerco Total", "A família inteira em patrulha dupla.", 180, 360, Room.BEDROOM, true, 1.5f, 1.5f, "Religue o Disjuntor, hackeie o Roteador e assalte a Geladeira Principal."),
-    NightConfig(10, "A Grande Fuga Final", "Última noite épica em 3D!", 180, 420, Room.BEDROOM, false, 1.6f, 1.6f, "Assalte a Geladeira, pegue as Chaves na Garagem e jogue o Console na Casa dos Amigos!")
+    NightConfig(10, "A Grande Fuga Final", "Última noite épica em 3D!", 180, 420, Room.BEDROOM, false, 1.6f, 1.6f, "Assalte a Geladeira, pegue as Chaves na Garagem e jogue o Console na Casa dos Amigos!"),
+    NightConfig(11, "Noite Secreta 11", "O Acima da Realidade (Tudo bugado).", 0, 420, Room.BEDROOM, true, 2.2f, 2.2f, "Sobreviva ao pesadelo glitched atrás da geladeira onde nada faz sentido!")
 )
 
 val FRIDGE_MENU = listOf(

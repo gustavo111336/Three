@@ -53,6 +53,15 @@ object NightObjectivesHelper {
                 ObjectiveStep("Hackear o Roteador Wi-Fi", state.routerHacked),
                 ObjectiveStep("Assaltar a Geladeira Principal", state.fridgeRaided)
             )
+            10 -> listOf(
+                ObjectiveStep("Assaltar a Geladeira Principal", state.fridgeRaided),
+                ObjectiveStep("Ir atrás da Geladeira (Segredo da Noite 11)", state.unlockedSecretNight11),
+                ObjectiveStep("Jogar Console na Casa dos Amigos", state.arcadePlayed)
+            )
+            11 -> listOf(
+                ObjectiveStep("Sobreviver ao Mundo Bugado (06:00 AM)", state.timeMinutes >= 420 || state.hasWon),
+                ObjectiveStep("Alcançar a Saída Dimensional", state.playerRoom == Room.DARK_STREET)
+            )
             else -> listOf(
                 ObjectiveStep("Assaltar a Geladeira Principal", state.fridgeRaided),
                 ObjectiveStep("Pegar Chaves na Garagem", state.carKeysCollected),
@@ -85,7 +94,9 @@ object NightObjectivesHelper {
             9 -> if (state.breakerFixed && state.routerHacked && state.fridgeRaided)
                 "NOITE 9 CONCLUÍDA! Você furou o cerco total da família inteira!" else null
             10 -> if (state.fridgeRaided && state.carKeysCollected && state.arcadePlayed)
-                "GRANDE FINAL CONCLUÍDO! Você completou todas as 10 NOITES e zerou o jogo com festa na Casa dos Amigos!" else null
+                "GRANDE FINAL CONCLUÍDO! Você completou as 10 Noites e desbloqueou a Noite Secreta 11!" else null
+            11 -> if (state.timeMinutes >= 420 || state.playerRoom == Room.DARK_STREET)
+                "NOITE 11 SECRETA CONCLUÍDA! Você conquistou o Acima da Realidade e venceu o pesadelo dimensional!" else null
             else -> null
         }
     }

@@ -158,7 +158,9 @@ class GameViewModel(
     }
 
     fun selectNight(night: Int) {
-        _uiState.update { it.copy(currentNight = night.coerceIn(1, 10)) }
+        val st = _uiState.value
+        val maxNight = if (st.unlockedSecretNight11) 11 else 10
+        _uiState.update { it.copy(currentNight = night.coerceIn(1, maxNight)) }
     }
 
     fun updateHostIpInput(ip: String) {
