@@ -108,6 +108,7 @@ class GameViewModel(
     private var moveInputY = 0f
     private var enzoLookMoved = false
     private var lastEnzoScreamAt = 0L
+    private var lastEnzoTriggerMs = 0L
     private var lastLanSyncTime = 0L
     private var lastCloudSyncTime = 0L
 
@@ -857,6 +858,7 @@ class GameViewModel(
         val spawn = WorldMap3D.getRoomCenter(cfg.startRoom)
         val startYaw = if (cfg.startRoom == Room.DARK_STREET) 0f else -1.57f
         val initialNpcs = createInitialFamilyNpcs(cfg.nightNumber)
+        lastEnzoTriggerMs = System.currentTimeMillis()
 
         val introMessages = mutableListOf(
             "NOITE ${cfg.nightNumber} — ${cfg.title.uppercase()}: ${cfg.objectiveSummary}"
@@ -1012,8 +1014,13 @@ class GameViewModel(
         frameLoopJob?.cancel()
         frameLoopJob = viewModelScope.launch {
             var frameCount = 0
+            var prevFrameMs = System.currentTimeMillis()
             while (isActive) {
                 delay(16L)
+                val nowFrameMs = System.currentTimeMillis()
+                val realDt = ((nowFrameMs - prevFrameMs).coerceIn(1L, 80L)) / 1000f
+                prevFrameMs = nowFrameMs
+
                 val st = _uiState.value
                 if (st.isGameOver || st.hasWon || !st.isGameStarted) continue
                 frameCount++
@@ -1037,38 +1044,47 @@ class GameViewModel(
                 val hasMoveInput = kotlin.math.abs(moveInputX) > 0.07f || kotlin.math.abs(moveInputY) > 0.07f
                 val moving = !blockedByOverlay && hasMoveInput
 
-                // Enzo Freeze ("Estátua") Mechanic: stay 100% still while his 3D face stares in center screen!
+                // Enzo Freeze ("Estátua") Mechanic: appears every 60s; stay still for 2.0 real seconds or lose sanity!
                 var enzoActive = st.newBrotherActive
                 var enzoProg = st.enzoFreezeProgress
                 var enzoStrikes = st.enzoMoveStrikes
                 var enzoFlash = false
                 var enzoCleared = false
-                var triggerEnzoScreamDeath = false
+                var enzoSanityPenalty = 0f
+                var triggerEnzoSanityZero = false
                 if (enzoActive) {
                     val movedDuringEnzo = hasMoveInput || enzoLookMoved || st.isSprinting || st.isJumping
                     enzoLookMoved = false
                     if (movedDuringEnzo) {
-                        val nowMs = System.currentTimeMillis()
-                        if (nowMs - lastEnzoScreamAt > 950L) {
-                            lastEnzoScreamAt = nowMs
+                        if (nowFrameMs - lastEnzoScreamAt > 950L) {
+                            lastEnzoScreamAt = nowFrameMs
                             enzoStrikes++
-                            enzoProg = maxOf(0f, enzoProg - 22f)
+                            enzoProg = maxOf(0f, enzoProg - 40f)
                             enzoFlash = true
                             noise = 100f
+                            enzoSanityPenalty = 22f
                             audioManager.playEnzoScream()
-                            if (enzoStrikes >= 3 && st.difficulty != Difficulty.BABY) {
-                                triggerEnzoScreamDeath = true
+                            if (enzoStrikes >= 3) {
+                                enzoActive = false
+                                enzoProg = 0f
+                                enzoStrikes = 0
+                                lastEnzoTriggerMs = nowFrameMs
+                                enzoSanityPenalty = 28f
+                            }
+                            if (st.sanity - enzoSanityPenalty <= 0f && st.difficulty != Difficulty.BABY) {
+                                triggerEnzoSanityZero = true
                             }
                         } else {
                             enzoFlash = st.enzoScreamFlash
                         }
                     } else {
-                        enzoProg += 24f * dt
+                        enzoProg += 50f * realDt
                         if (enzoProg >= 100f) {
                             enzoActive = false
                             enzoProg = 0f
                             enzoStrikes = 0
                             enzoCleared = true
+                            lastEnzoTriggerMs = nowFrameMs
                         }
                     }
                 } else {
@@ -1227,7 +1243,7 @@ class GameViewModel(
                         enzoExpelledCount = if (enzoCleared) it.enzoExpelledCount + 1 else it.enzoExpelledCount,
                         coins = if (enzoCleared) it.coins + 3 else it.coins,
                         sanity = when {
-                            enzoFlash -> maxOf(5f, it.sanity - 15f)
+                            enzoSanityPenalty > 0f -> maxOf(0f, it.sanity - enzoSanityPenalty)
                             enzoCleared -> minOf(100f, it.sanity + 8f)
                             else -> it.sanity
                         },
@@ -1243,14 +1259,14 @@ class GameViewModel(
                 }
 
                 if (enzoFlash) {
-                    addChatMessage("ENZO GRITOU PORQUE VOCÊ SE MEXEU!! A Mãe e a Vovó ouviram!")
+                    addChatMessage("ENZO GRITOU (-${enzoSanityPenalty.toInt()}% Sanidade)!! VOCÊ SE MEXEU!")
                 }
                 if (enzoCleared) {
                     audioManager.speak("Ué, sumiu? Dois mais dois é cinco!", st.ttsEnabled)
-                    addChatMessage("Você ficou imóvel! O Enzo foi embora sem gritar (+3 Moedas, +8% Sanidade).")
+                    addChatMessage("Ficou parado por 2s! Enzo sumiu (+3 Moedas, +8% Sanidade).")
                 }
-                if (triggerEnzoScreamDeath) {
-                    triggerGameOver("Enzo", "VOCÊ SE MEXEU DEMAIS! O Monstro da Inteligência deu um grito ensurdecedor!")
+                if (triggerEnzoSanityZero) {
+                    triggerGameOver("Terror Psicológico", "SE MEXEU COM O ENZO E SUA SANIDADE ZEROU! Os gritos dominaram sua mente!")
                 }
                 if (triggerHeartbeatGameOver) {
                     triggerGameOver("Mãe", "SEU CORAÇÃO DISPAROU DEBAIXO DA CAMA! A Mãe ouviu e lançou o CHINELO VOADOR 3D!")
@@ -1445,13 +1461,14 @@ class GameViewModel(
             addChatMessage("ALERTA: VOVÓ ACORDOU COM O BARULHO e está atraindo a casa inteira!")
         }
 
-        val baseEnzo = when (st.difficulty) {
-            Difficulty.BABY -> 0f
-            Difficulty.EASY -> 0.02f
-            Difficulty.SURVIVOR -> 0.055f
-            Difficulty.HARD -> 0.11f
-        } * cfg.enzoMultiplier
-        if (st.currentNight != 2 && !st.newBrotherActive && !st.isHidingInCloset && !st.isHidingUnderMyBed && Random.nextFloat() < baseEnzo) {
+        val nowRealMs = System.currentTimeMillis()
+        val canTriggerEnzo = !st.newBrotherActive && !st.isHidingInCloset &&
+            !st.isHidingUnderMyBed && !st.isHidingUnderParentsBed &&
+            !st.momCheckingPC && !st.inChaseGame && !st.inFridgeGame &&
+            !st.inMicrowaveGame && !st.inBreakerGame && !st.inRouterHackGame &&
+            !st.inParentsDrawerGame && !st.inCleibitoHuntGame && !st.inSisterCandyGame &&
+            st.difficulty != Difficulty.BABY
+        if (canTriggerEnzo && nowRealMs - lastEnzoTriggerMs >= 60_000L) {
             triggerNewBrotherScare()
         }
 
@@ -2301,12 +2318,14 @@ class GameViewModel(
         }
     }
 
-    // --- ENZO ("MONSTRO DA INTELIGÊNCIA" — ESTÁTUA / NÃO SE MEXER) ---
+    // --- ENZO ("MONSTRO DA INTELIGÊNCIA" — ESTÁTUA 2s A CADA 60s) ---
     fun triggerNewBrotherScare() {
         val st = _uiState.value
         if (st.newBrotherActive || st.isGameOver || !st.isGameStarted) return
+        val nowMs = System.currentTimeMillis()
         enzoLookMoved = false
-        lastEnzoScreamAt = System.currentTimeMillis()
+        lastEnzoScreamAt = nowMs
+        lastEnzoTriggerMs = nowMs
         _uiState.update {
             it.copy(
                 newBrotherActive = true,
@@ -2316,7 +2335,7 @@ class GameViewModel(
             )
         }
         audioManager.playGlitchBeep()
-        addChatMessage("ENZO APARECEU NO CENTRO! NÃO SE MEXA OU ELE VAI GRITAR!")
+        addChatMessage("ENZO APARECEU! FIQUE PARADO POR 2 SEGUNDOS OU PERDE SANIDADE!")
     }
 
     // --- OTHER ENCOUNTERS & MINIGAMES ---

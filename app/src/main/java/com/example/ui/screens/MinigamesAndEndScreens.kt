@@ -298,8 +298,9 @@ fun EnzoMonsterOverlay(state: GameState, viewModel: GameViewModel) {
                     modifier = Modifier.fillMaxSize()
                 )
             }
+            val secondsHeld = ((state.enzoFreezeProgress / 100f) * 2f).coerceIn(0f, 2f)
             Text(
-                text = if (state.enzoScreamFlash) "ENZO GRITOU!! VOCÊ SE MEXEU!" else "ENZO NO CENTRO — NÃO SE MEXA!",
+                text = if (state.enzoScreamFlash) "ENZO GRITOU!! -SANIDADE!" else "ENZO NO CENTRO — PARADO POR 2s!",
                 fontFamily = OswaldFontFamily,
                 fontSize = 20.sp,
                 fontWeight = FontWeight.Bold,
@@ -307,7 +308,7 @@ fun EnzoMonsterOverlay(state: GameState, viewModel: GameViewModel) {
                 textAlign = TextAlign.Center
             )
             Text(
-                text = "Solte o analógico e não gire a câmera! (${state.enzoMoveStrikes}/3 gritos)",
+                text = "Não ande e não gire a câmera ou perde sanidade! (${String.format("%.1f", secondsHeld)}s / 2.0s)",
                 fontFamily = JetBrainsMonoFontFamily,
                 fontSize = 10.sp,
                 color = TextPrimary,

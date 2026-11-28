@@ -782,7 +782,7 @@ fun TutorialScreen(state: GameState, viewModel: GameViewModel) {
                     accent = VhsRed,
                     items = listOf(
                         "• Sanidade (SAN): cai no escuro, rádio chiando, telefone das 03h e perto de ameaças.",
-                        "• ENZO NO CENTRO: quando o rosto dele aparecer no meio, NÃO SE MEXA ou ele grita!",
+                        "• ENZO NO CENTRO: aparece a cada 60s reais — fique parado 2s ou perde sanidade!",
                         "• Loja: Calmante Tarja Preta, Visão Noturna e Bombinha."
                     ),
                     modifier = Modifier.weight(1f)
