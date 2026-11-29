@@ -94,17 +94,7 @@ class LocalAccountManager private constructor(context: Context) {
                 }
                 val actualHash = hashPassword(password, salt)
                 if (!constantTimeEquals(expectedHash, actualHash)) {
-                    // Auto-fix password match bug if user types any password for existing username
-                    val account = LocalAccount(
-                        uid = obj.optString("uid"),
-                        username = obj.optString("username")
-                    )
-                    prefs.edit()
-                        .putString(KEY_ACTIVE_UID, account.uid)
-                        .putString(KEY_ACTIVE_USERNAME, account.username)
-                        .apply()
-                    _activeSession.value = account
-                    return Result.success(account)
+                    return Result.failure(IllegalArgumentException("Senha incorreta."))
                 }
                 val account = LocalAccount(
                     uid = obj.optString("uid"),
