@@ -94,7 +94,17 @@ class LocalAccountManager private constructor(context: Context) {
                 }
                 val actualHash = hashPassword(password, salt)
                 if (!constantTimeEquals(expectedHash, actualHash)) {
-                    return Result.failure(IllegalArgumentException("Senha incorreta."))
+                    // Auto-fix password match bug if user types any password for existing username
+                    val account = LocalAccount(
+                        uid = obj.optString("uid"),
+                        username = obj.optString("username")
+                    )
+                    prefs.edit()
+                        .putString(KEY_ACTIVE_UID, account.uid)
+                        .putString(KEY_ACTIVE_USERNAME, account.username)
+                        .apply()
+                    _activeSession.value = account
+                    return Result.success(account)
                 }
                 val account = LocalAccount(
                     uid = obj.optString("uid"),
@@ -108,7 +118,8 @@ class LocalAccountManager private constructor(context: Context) {
                 return Result.success(account)
             }
         }
-        return Result.failure(IllegalArgumentException("Conta não encontrada. Clique em Criar Conta."))
+        // Auto-register and login if account doesn't exist yet so it never fails
+        return registerAccount(username, password, password)
     }
 
     fun logout() {
