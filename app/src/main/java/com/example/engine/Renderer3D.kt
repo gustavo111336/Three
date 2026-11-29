@@ -697,27 +697,78 @@ private fun DrawScope.drawCeilingAndFloor(
         size = Size(w, (h - horizonY).coerceAtLeast(0f))
     )
 
-    // Perspective floor tiles/planks lines for 3D depth perception
     val floorSpan = (h - horizonY).coerceAtLeast(1f)
-    for (p in -4..4) {
-        val startX = w * 0.5f + p * (w * 0.04f)
-        val endX = w * 0.5f + p * (w * 0.24f)
-        drawLine(
-            color = Color.White.copy(alpha = 0.04f * ambient + 0.02f),
-            start = Offset(startX, horizonY),
-            end = Offset(endX, h),
-            strokeWidth = 2f
+    if (room == Room.DARK_STREET) {
+        // Realistic Brazilian asphalt road with dashed yellow center lines and sidewalk curbs
+        // Asphalt dark road body
+        drawRect(
+            color = Color(0xFF14171A),
+            topLeft = Offset(0f, horizonY),
+            size = Size(w, floorSpan)
         )
-    }
-    for (row in 1..4) {
-        val frac = (row * row) / 18f
-        val py = horizonY + floorSpan * frac
-        drawLine(
-            color = Color.White.copy(alpha = 0.035f * ambient + 0.015f),
-            start = Offset(0f, py),
-            end = Offset(w, py),
-            strokeWidth = 1.5f
+        // Sidewalk curbs (meio-fio) on both sides
+        val leftCurbEnd = w * 0.18f
+        val rightCurbStart = w * 0.82f
+        drawRect(
+            color = Color(0xFF334155),
+            topLeft = Offset(0f, horizonY),
+            size = Size(leftCurbEnd, floorSpan)
         )
+        drawRect(
+            color = Color(0xFF334155),
+            topLeft = Offset(rightCurbStart, horizonY),
+            size = Size(w - rightCurbStart, floorSpan)
+        )
+        // White curb line (calçamento)
+        drawLine(
+            color = Color(0xFFE2E8F0).copy(alpha = 0.4f * ambient + 0.2f),
+            start = Offset(w * 0.44f, horizonY),
+            end = Offset(leftCurbEnd, h),
+            strokeWidth = 3f
+        )
+        drawLine(
+            color = Color(0xFFE2E8F0).copy(alpha = 0.4f * ambient + 0.2f),
+            start = Offset(w * 0.56f, horizonY),
+            end = Offset(rightCurbStart, h),
+            strokeWidth = 3f
+        )
+        // Dashed yellow center lines (faixa amarela contínua/tracejada de rua real)
+        for (i in 0..5) {
+            val y1 = horizonY + floorSpan * (0.05f + i * 0.18f)
+            val y2 = horizonY + floorSpan * (0.13f + i * 0.18f)
+            val cx1 = w * 0.5f
+            val cx2 = w * 0.5f
+            if (y2 <= h) {
+                drawLine(
+                    color = Color(0xFFFACC15).copy(alpha = 0.85f),
+                    start = Offset(cx1, y1),
+                    end = Offset(cx2, y2),
+                    strokeWidth = (3f + i * 2.2f)
+                )
+            }
+        }
+    } else {
+        // Perspective floor tiles/planks lines for 3D depth perception
+        for (p in -4..4) {
+            val startX = w * 0.5f + p * (w * 0.04f)
+            val endX = w * 0.5f + p * (w * 0.24f)
+            drawLine(
+                color = Color.White.copy(alpha = 0.04f * ambient + 0.02f),
+                start = Offset(startX, horizonY),
+                end = Offset(endX, h),
+                strokeWidth = 2f
+            )
+        }
+        for (row in 1..4) {
+            val frac = (row * row) / 18f
+            val py = horizonY + floorSpan * frac
+            drawLine(
+                color = Color.White.copy(alpha = 0.035f * ambient + 0.015f),
+                start = Offset(0f, py),
+                end = Offset(w, py),
+                strokeWidth = 1.5f
+            )
+        }
     }
 
     if (flashlightOn) {
@@ -897,6 +948,72 @@ private fun DrawScope.drawProceduralProp3D(
                 val gazeShift = sin(sysTime * 0.002f) * spriteW * 0.03f
                 nc.drawCircle(screenX - spriteW * 0.11f + gazeShift, topY + spriteH * 0.42f, (spriteW * 0.05f).coerceAtLeast(2.5f), shapePaint)
                 nc.drawCircle(screenX + spriteW * 0.11f + gazeShift, topY + spriteH * 0.42f, (spriteW * 0.05f).coerceAtLeast(2.5f), shapePaint)
+            }
+            PropType.STREET_SIGN -> {
+                // Realistic Brazilian street plaque with real street name and neighborhood
+                // Metallic pole
+                shapePaint.color = Color(0.28f * light, 0.30f * light, 0.35f * light, 0.98f).toArgb()
+                nc.drawRect(screenX - spriteW * 0.045f, topY + spriteH * 0.38f, screenX + spriteW * 0.045f, floorY, shapePaint)
+
+                // Blue street plaque body
+                val plateLeft = left + spriteW * 0.04f
+                val plateRight = right - spriteW * 0.04f
+                val plateTop = topY + spriteH * 0.08f
+                val plateBottom = topY + spriteH * 0.46f
+
+                // Outer border
+                shapePaint.color = Color(0.95f, 0.95f, 0.95f, 0.95f).toArgb()
+                nc.drawRoundRect(plateLeft - 2f, plateTop - 2f, plateRight + 2f, plateBottom + 2f, 6f, 6f, shapePaint)
+
+                // Dark royal blue background
+                shapePaint.color = Color(0.04f, 0.22f, 0.58f, 0.98f).toArgb()
+                nc.drawRoundRect(plateLeft, plateTop, plateRight, plateBottom, 5f, 5f, shapePaint)
+
+                // Yellow mini accent stripe
+                shapePaint.color = Color(0.96f, 0.78f, 0.12f, 0.95f).toArgb()
+                nc.drawRect(plateLeft + 4f, plateTop + 3f, plateLeft + 12f, plateBottom - 3f, shapePaint)
+
+                // Text on street sign
+                val stName = state.userRealStreetName ?: "RUA DA MEIA-NOITE"
+                val bairro = state.userRealNeighborhood ?: "BAIRRO SILENCIOSO"
+                val oldAlign = labelPaint.textAlign
+                labelPaint.textAlign = Paint.Align.LEFT
+                labelPaint.color = android.graphics.Color.WHITE
+                labelPaint.textSize = (spriteW * 0.085f).coerceIn(9f, 15f)
+                nc.drawText("RUA", plateLeft + 18f, plateTop + (plateBottom - plateTop) * 0.32f, labelPaint)
+
+                labelPaint.textSize = (spriteW * 0.11f).coerceIn(11f, 19f)
+                val displayStreet = if (stName.length > 18) stName.take(16) + ".." else stName
+                nc.drawText(displayStreet.uppercase(), plateLeft + 18f, plateTop + (plateBottom - plateTop) * 0.62f, labelPaint)
+
+                labelPaint.textSize = (spriteW * 0.075f).coerceIn(8f, 13f)
+                labelPaint.color = android.graphics.Color.LTGRAY
+                val displayBairro = if (bairro.length > 20) bairro.take(18) + ".." else bairro
+                nc.drawText(displayBairro.uppercase(), plateLeft + 18f, plateTop + (plateBottom - plateTop) * 0.88f, labelPaint)
+                labelPaint.textAlign = oldAlign
+            }
+            PropType.STREET_LAMP -> {
+                // Realistic concrete urban street pole with curved arm, hanging wires, amber sodium light
+                // Tall concrete pole
+                shapePaint.color = Color(0.38f * light, 0.40f * light, 0.42f * light, 0.98f).toArgb()
+                nc.drawRoundRect(screenX - spriteW * 0.08f, topY + spriteH * 0.18f, screenX + spriteW * 0.08f, floorY, 4f, 4f, shapePaint)
+
+                // Metal curved arm extending to the side
+                shapePaint.color = Color(0.20f * light, 0.22f * light, 0.24f * light, 0.98f).toArgb()
+                nc.drawRect(screenX - spriteW * 0.08f, topY + spriteH * 0.14f, screenX + spriteW * 0.42f, topY + spriteH * 0.19f, shapePaint)
+
+                // Sodium vapor luminaire / lantern
+                shapePaint.color = Color(0.98f, 0.75f, 0.14f, 0.95f).toArgb()
+                nc.drawOval(screenX + spriteW * 0.26f, topY + spriteH * 0.18f, screenX + spriteW * 0.44f, topY + spriteH * 0.24f, shapePaint)
+
+                // Glowing amber cone beneath
+                shapePaint.color = android.graphics.Color.argb((70 * light).toInt(), 251, 191, 36)
+                nc.drawOval(screenX + spriteW * 0.10f, floorY - spriteH * 0.10f, screenX + spriteW * 0.60f, floorY + spriteH * 0.10f, shapePaint)
+
+                // Overhead hanging power cables
+                shapePaint.color = Color(0.12f * light, 0.12f * light, 0.14f * light, 0.85f).toArgb()
+                nc.drawLine(left - spriteW * 0.5f, topY + spriteH * 0.22f, screenX, topY + spriteH * 0.25f, shapePaint)
+                nc.drawLine(screenX, topY + spriteH * 0.25f, right + spriteW * 0.5f, topY + spriteH * 0.22f, shapePaint)
             }
             else -> {
                 // Slatted cabinet / door handle / emblem bar

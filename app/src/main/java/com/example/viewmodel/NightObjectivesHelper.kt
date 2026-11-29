@@ -18,10 +18,13 @@ object NightObjectivesHelper {
                 ObjectiveStep("Assaltar a Geladeira Principal (Cozinha)", state.fridgeRaided),
                 ObjectiveStep("Sobreviver até às 06:00 AM", state.timeMinutes >= 360 || state.hasWon)
             )
-            2 -> listOf(
-                ObjectiveStep("Voltar da Rua Escura com guia do Enzo", state.playerRoom != Room.DARK_STREET),
-                ObjectiveStep("Assaltar Geladeira dos Amigos OU chegar ao Quarto", state.friendsFridgeRaided || (state.playerRoom == Room.BEDROOM && state.timeMinutes >= 20))
-            )
+            2 -> {
+                val streetLabel = state.userRealStreetName ?: "Rua da Meia-Noite"
+                listOf(
+                    ObjectiveStep("Atravessar sua rua ($streetLabel) com guia do Enzo", state.playerRoom != Room.DARK_STREET),
+                    ObjectiveStep("Assaltar Geladeira dos Amigos OU chegar ao Quarto", state.friendsFridgeRaided || (state.playerRoom == Room.BEDROOM && state.timeMinutes >= 20))
+                )
+            }
             3 -> listOf(
                 ObjectiveStep("Ligar a Smart TV na Sala de Estar", state.tvDistracted),
                 ObjectiveStep("Roubar +4 balas no Pote de Doces", state.candiesCollectedTotal >= 4)
@@ -59,7 +62,7 @@ object NightObjectivesHelper {
                 ObjectiveStep("Jogar Console na Casa dos Amigos", state.arcadePlayed)
             )
             11 -> listOf(
-                ObjectiveStep("SobreviverSobreviver ao Mundo Bugado (06:00 AM)", state.timeMinutes >= 420 || state.hasWon),
+                ObjectiveStep("Sobreviver ao Mundo Bugado (06:00 AM)", state.timeMinutes >= 420 || state.hasWon),
                 ObjectiveStep("Alcançar a Saída Dimensional", state.playerRoom == Room.DARK_STREET)
             )
             else -> listOf(

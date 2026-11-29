@@ -83,7 +83,9 @@ enum class PropType(val label: String, val accentColor: Color) {
     MEDICINE_CABINET("Armário de Calmantes", Color(0xFF2DD4BF)),
     KITCHEN_SINK("Pia da Cozinha (Beber Água)", Color(0xFF38BDF8)),
     OLD_RADIO("Rádio Chiando 03h", Color(0xFFF59E0B)),
-    CURSED_PAINTING("Quadro dos Olhos", Color(0xFFDC2626))
+    CURSED_PAINTING("Quadro dos Olhos", Color(0xFFDC2626)),
+    STREET_SIGN("Placa da Minha Rua", Color(0xFF0284C7)),
+    STREET_LAMP("Poste de Rua Realista", Color(0xFFFBBF24))
 }
 
 data class WorldProp(
@@ -355,6 +357,18 @@ data class GameState(
     val psychVideoUsedOnce: Boolean = false,
     val isSleepParalyzed: Boolean = false,
     val sleepParalysisSeconds: Int = 0,
+
+    // Mother Fridge Jumpscare System
+    val motherFridgeJumpscareActive: Boolean = false,
+    val motherFridgeJumpscareIntensity: Float = 0f,
+
+    // Real-Life Street System (Night 2)
+    val userRealStreetName: String? = null,
+    val userRealNeighborhood: String? = null,
+    val userRealCity: String? = null,
+    val hasLocationPermission: Boolean = false,
+    val showLocationPermissionDialog: Boolean = false,
+    val isManualStreetInputDialog: Boolean = false,
 
     // End States
     val isGameOver: Boolean = false,

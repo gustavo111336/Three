@@ -1,9 +1,11 @@
 package com.example.engine
 
 import android.content.Context
+import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioManager
 import android.media.AudioRecord
+import android.media.AudioTrack
 import android.media.MediaRecorder
 import android.media.ToneGenerator
 import android.speech.tts.TextToSpeech
@@ -14,7 +16,11 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import java.util.Locale
+import java.util.Random
+import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.sin
 
 class AudioAndVoiceManager(private val context: Context) {
     private var audioRecord: AudioRecord? = null
@@ -52,6 +58,80 @@ class AudioAndVoiceManager(private val context: Context) {
         try {
             toneGenerator?.startTone(ToneGenerator.TONE_CDMA_EMERGENCY_RINGBACK, 1400)
         } catch (_: Exception) {}
+    }
+
+    fun playMotherFridgeJumpscare() {
+        try {
+            // Loud screech alarm tone burst
+            toneGenerator?.startTone(ToneGenerator.TONE_CDMA_EMERGENCY_RINGBACK, 1600)
+        } catch (_: Exception) {}
+
+        // Synthesize a visceral, terrifying loud horror screech (high frequencies + distorted noise)
+        CoroutineScope(Dispatchers.Default).launch {
+            try {
+                val sampleRate = 22050
+                val durationMs = 1400
+                val numSamples = (sampleRate * durationMs / 1000)
+                val buffer = ShortArray(numSamples)
+                var phase1 = 0.0
+                var phase2 = 0.0
+                var phase3 = 0.0
+                val rand = Random()
+
+                for (i in 0 until numSamples) {
+                    val t = i.toDouble() / sampleRate
+                    // Harsh screech frequencies with pitch modulation
+                    val freq1 = 3200.0 + 800.0 * sin(t * 52.0) - (t * 700.0)
+                    val freq2 = 4100.0 + 600.0 * sin(t * 36.0)
+                    val freq3 = 2100.0 + 450.0 * cos(t * 70.0)
+
+                    phase1 += 2.0 * PI * freq1 / sampleRate
+                    phase2 += 2.0 * PI * freq2 / sampleRate
+                    phase3 += 2.0 * PI * freq3 / sampleRate
+
+                    val wave1 = sin(phase1)
+                    val wave2 = if (sin(phase2) > 0) 0.85 else -0.85
+                    val wave3 = sin(phase3)
+                    val distortionNoise = (rand.nextDouble() * 2.0 - 1.0) * 0.4
+
+                    val envelope = when {
+                        i < sampleRate * 0.04 -> i / (sampleRate * 0.04)
+                        i > numSamples - (sampleRate * 0.35) -> (numSamples - i).toDouble() / (sampleRate * 0.35)
+                        else -> 1.0
+                    }
+
+                    var s = (wave1 * 0.42 + wave2 * 0.32 + wave3 * 0.26 + distortionNoise) * envelope
+                    if (s > 1.0) s = 1.0
+                    if (s < -1.0) s = -1.0
+                    buffer[i] = (s * 32767.0).toInt().toShort()
+                }
+
+                val track = AudioTrack.Builder()
+                    .setAudioAttributes(
+                        AudioAttributes.Builder()
+                            .setUsage(AudioAttributes.USAGE_GAME)
+                            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                            .build()
+                    )
+                    .setAudioFormat(
+                        AudioFormat.Builder()
+                            .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                            .setSampleRate(sampleRate)
+                            .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
+                            .build()
+                    )
+                    .setBufferSizeInBytes(buffer.size * 2)
+                    .setTransferMode(AudioTrack.MODE_STATIC)
+                    .build()
+
+                track.write(buffer, 0, buffer.size)
+                track.setVolume(1.0f)
+                track.play()
+                delay(1500)
+                track.stop()
+                track.release()
+            } catch (_: Exception) {}
+        }
     }
 
     fun playHeartbeatThump() {

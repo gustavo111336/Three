@@ -1902,6 +1902,8 @@ class GameViewModel(
             PropType.KITCHEN_SINK -> drinkFromKitchenSink()
             PropType.OLD_RADIO -> tuneOrMuteRadio()
             PropType.CURSED_PAINTING -> inspectCursedPainting()
+            PropType.STREET_SIGN -> addChatMessage("PLACA DE RUA: ${st.userRealStreetName ?: "Rua da Meia-Noite"} (${st.userRealNeighborhood ?: "Bairro Silencioso"}).")
+            PropType.STREET_LAMP -> addChatMessage("POSTE DE LUZ: A luz amarela de vapor de sódio ilumina a neblina da rua.")
         }
     }
 

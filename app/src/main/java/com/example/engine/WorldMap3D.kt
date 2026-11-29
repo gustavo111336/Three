@@ -96,6 +96,9 @@ object WorldMap3D {
 
         // Dark Street
         WorldProp("delivery_box", PropType.DELIVERY_BOX, 4.5f, 21.2f, 0.85f, 0.85f, Room.DARK_STREET),
+        WorldProp("street_sign", PropType.STREET_SIGN, 10.5f, 20.3f, 0.95f, 1.4f, Room.DARK_STREET),
+        WorldProp("street_lamp_1", PropType.STREET_LAMP, 7.5f, 20.4f, 0.55f, 1.9f, Room.DARK_STREET),
+        WorldProp("street_lamp_2", PropType.STREET_LAMP, 15.5f, 20.4f, 0.55f, 1.9f, Room.DARK_STREET),
 
         // Friends' House
         WorldProp("friends_fridge", PropType.FRIENDS_FRIDGE, 18.6f, 1.6f, 0.95f, 1.5f, Room.FRIENDS_HOUSE),
