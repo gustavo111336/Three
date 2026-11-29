@@ -1015,6 +1015,31 @@ private fun DrawScope.drawProceduralProp3D(
                 nc.drawLine(left - spriteW * 0.5f, topY + spriteH * 0.22f, screenX, topY + spriteH * 0.25f, shapePaint)
                 nc.drawLine(screenX, topY + spriteH * 0.25f, right + spriteW * 0.5f, topY + spriteH * 0.22f, shapePaint)
             }
+            PropType.BAKERY_CORNER -> {
+                // Padaria da Esquina facade with warm glowing vitrine window and sign
+                shapePaint.color = Color(0.55f * light, 0.28f * light, 0.12f * light, 0.98f).toArgb()
+                nc.drawRoundRect(left, topY, right, floorY, 8f, 8f, shapePaint)
+                // Warm glowing storefront window
+                shapePaint.color = Color(0.98f, 0.85f, 0.45f, 0.95f).toArgb()
+                nc.drawRoundRect(left + spriteW * 0.12f, topY + spriteH * 0.25f, right - spriteW * 0.12f, topY + spriteH * 0.75f, 6f, 6f, shapePaint)
+                // Awning (toldo listrado)
+                shapePaint.color = Color(0.85f, 0.22f, 0.12f, 0.98f).toArgb()
+                nc.drawRect(left - 4f, topY, right + 4f, topY + spriteH * 0.22f, shapePaint)
+            }
+            PropType.BUS_STOP -> {
+                // Ponto de ônibus shelter with glass wall and bench
+                shapePaint.color = Color(0.20f * light, 0.25f * light, 0.30f * light, 0.95f).toArgb()
+                nc.drawRect(left, topY, right, floorY, shapePaint)
+                shapePaint.color = Color(0.35f, 0.65f, 0.90f, 0.55f).toArgb()
+                nc.drawRoundRect(left + spriteW * 0.10f, topY + spriteH * 0.15f, right - spriteW * 0.10f, floorY - spriteH * 0.20f, 4f, 4f, shapePaint)
+            }
+            PropType.CORNER_STORE -> {
+                // Mercado da esquina with green storefront and roll-up metal shutter
+                shapePaint.color = Color(0.12f * light, 0.38f * light, 0.20f * light, 0.98f).toArgb()
+                nc.drawRoundRect(left, topY, right, floorY, 8f, 8f, shapePaint)
+                shapePaint.color = Color(0.85f * light, 0.90f * light, 0.92f * light, 0.90f).toArgb()
+                nc.drawRect(left + spriteW * 0.15f, topY + spriteH * 0.30f, right - spriteW * 0.15f, floorY - spriteH * 0.10f, shapePaint)
+            }
             else -> {
                 // Slatted cabinet / door handle / emblem bar
                 shapePaint.color = Color(1f * light, 0.9f * light, 0.6f * light, 0.85f).toArgb()

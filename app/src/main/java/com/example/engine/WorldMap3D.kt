@@ -99,6 +99,9 @@ object WorldMap3D {
         WorldProp("street_sign", PropType.STREET_SIGN, 10.5f, 20.3f, 0.95f, 1.4f, Room.DARK_STREET),
         WorldProp("street_lamp_1", PropType.STREET_LAMP, 7.5f, 20.4f, 0.55f, 1.9f, Room.DARK_STREET),
         WorldProp("street_lamp_2", PropType.STREET_LAMP, 15.5f, 20.4f, 0.55f, 1.9f, Room.DARK_STREET),
+        WorldProp("bakery_corner", PropType.BAKERY_CORNER, 3.2f, 22.4f, 1.4f, 1.6f, Room.DARK_STREET),
+        WorldProp("bus_stop", PropType.BUS_STOP, 20.2f, 22.2f, 1.1f, 1.4f, Room.DARK_STREET),
+        WorldProp("corner_store", PropType.CORNER_STORE, 25.0f, 22.5f, 1.5f, 1.7f, Room.DARK_STREET),
 
         // Friends' House
         WorldProp("friends_fridge", PropType.FRIENDS_FRIDGE, 18.6f, 1.6f, 0.95f, 1.5f, Room.FRIENDS_HOUSE),

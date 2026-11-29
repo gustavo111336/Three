@@ -48,7 +48,7 @@ class ExampleUnitTest {
     fun worldMap3D_pathfindingAndPropsAreValid() {
         val step = WorldMap3D.nextStepToward(18.8f, 13.2f, 3.8f, 8.4f, isDoorClosed = false)
         assertNotNull(step)
-        assertEquals(27, WorldMap3D.worldProps.size)
+        assertEquals(33, WorldMap3D.worldProps.size)
         val propTypes = WorldMap3D.worldProps.map { it.type }.toSet()
         assertTrue(PropType.HAUNTED_MIRROR in propTypes)
         assertTrue(PropType.LANDLINE_PHONE in propTypes)
@@ -57,6 +57,11 @@ class ExampleUnitTest {
         assertTrue(PropType.KITCHEN_SINK in propTypes)
         assertTrue(PropType.OLD_RADIO in propTypes)
         assertTrue(PropType.CURSED_PAINTING in propTypes)
+        assertTrue(PropType.STREET_SIGN in propTypes)
+        assertTrue(PropType.STREET_LAMP in propTypes)
+        assertTrue(PropType.BAKERY_CORNER in propTypes)
+        assertTrue(PropType.BUS_STOP in propTypes)
+        assertTrue(PropType.CORNER_STORE in propTypes)
         assertTrue(FRIDGE_MENU.size >= 8)
         assertEquals(6, SHOP_ITEMS.size)
         assertEquals(5, ANALOG_LORE_TAPES.size)
@@ -77,8 +82,8 @@ class ExampleUnitTest {
 
     @Test
     fun tenNightsCampaign_andObjectivesEvaluationWork() {
-        assertEquals(10, NIGHT_CAMPAIGNS.size)
-        assertEquals((1..10).toList(), NIGHT_CAMPAIGNS.map { it.nightNumber })
+        assertEquals(11, NIGHT_CAMPAIGNS.size)
+        assertEquals((1..11).toList(), NIGHT_CAMPAIGNS.map { it.nightNumber })
 
         val night5Incomplete = GameState(currentNight = 5, breakerFixed = true, drawerLooted = false)
         assertNull(NightObjectivesHelper.checkInstantObjectiveVictory(night5Incomplete))

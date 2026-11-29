@@ -160,7 +160,33 @@ class GameViewModel(
     fun selectNight(night: Int) {
         val st = _uiState.value
         val maxNight = if (st.unlockedSecretNight11) 11 else 10
-        _uiState.update { it.copy(currentNight = night.coerceIn(1, maxNight)) }
+        _uiState.update { it.copy(currentNight = night.coerceIn(1, maxNight), showLocationPermissionDialog = (night == 2 && !st.hasLocationPermission)) }
+    }
+
+    fun requestLocationPermission() {
+        _uiState.update { it.copy(showLocationPermissionDialog = true) }
+    }
+
+    fun setUserLocation(street: String, neighborhood: String, city: String) {
+        _uiState.update {
+            it.copy(
+                userRealStreetName = street,
+                userRealNeighborhood = neighborhood,
+                userRealCity = city,
+                hasLocationPermission = true,
+                showLocationPermissionDialog = false,
+                isManualStreetInputDialog = false
+            )
+        }
+        addChatMessage("LOCALIZAÇÃO RECURSIVA ATIVADA: Rua real configurada para a Noite 2 -> $street ($neighborhood, $city).")
+    }
+
+    fun dismissLocationDialog() {
+        _uiState.update { it.copy(showLocationPermissionDialog = false) }
+    }
+
+    fun toggleManualStreetInput() {
+        _uiState.update { it.copy(isManualStreetInputDialog = !it.isManualStreetInputDialog, showLocationPermissionDialog = false) }
     }
 
     fun updateHostIpInput(ip: String) {
@@ -1904,6 +1930,9 @@ class GameViewModel(
             PropType.CURSED_PAINTING -> inspectCursedPainting()
             PropType.STREET_SIGN -> addChatMessage("PLACA DE RUA: ${st.userRealStreetName ?: "Rua da Meia-Noite"} (${st.userRealNeighborhood ?: "Bairro Silencioso"}).")
             PropType.STREET_LAMP -> addChatMessage("POSTE DE LUZ: A luz amarela de vapor de sódio ilumina a neblina da rua.")
+            PropType.BAKERY_CORNER -> addChatMessage("PADARIA DA ESQUINA: O cheiro de pão quente contrasta com o ar gélido da madrugada.")
+            PropType.BUS_STOP -> addChatMessage("PONTO DE ÔNIBUS: Nenhum ônibus passa a esta hora da madrugada. Apenas sombras.")
+            PropType.CORNER_STORE -> addChatMessage("MERCADO DA ESQUINA: As portas de aço estão abaixadas e trancadas por dentro.")
         }
     }
 

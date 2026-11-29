@@ -85,7 +85,10 @@ enum class PropType(val label: String, val accentColor: Color) {
     OLD_RADIO("Rádio Chiando 03h", Color(0xFFF59E0B)),
     CURSED_PAINTING("Quadro dos Olhos", Color(0xFFDC2626)),
     STREET_SIGN("Placa da Minha Rua", Color(0xFF0284C7)),
-    STREET_LAMP("Poste de Rua Realista", Color(0xFFFBBF24))
+    STREET_LAMP("Poste de Rua Realista", Color(0xFFFBBF24)),
+    BAKERY_CORNER("Padaria da Esquina (Pão Quente)", Color(0xFFF97316)),
+    BUS_STOP("Ponto de Ônibus", Color(0xFF0284C7)),
+    CORNER_STORE("Mercado da Esquina", Color(0xFF22C55E))
 }
 
 data class WorldProp(

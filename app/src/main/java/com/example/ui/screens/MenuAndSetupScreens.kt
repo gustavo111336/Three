@@ -128,6 +128,18 @@ fun MainMenuScreen(state: GameState, viewModel: GameViewModel) {
     ) {
         Horror3DMenuBackdrop(accentColor = showcaseNpc.accentColor)
 
+        if (state.showLocationPermissionDialog) {
+            LocationPermissionRequestDialog(state = state, viewModel = viewModel)
+        }
+
+        if (previewVideoResId != null) {
+            VideoJumpscarePlayer(
+                videoResId = previewVideoResId!!,
+                tagLabel = "PRÉVIA DO VÍDEO JUMPSCARE 3D",
+                onFinished = { previewVideoResId = null }
+            )
+        }
+
         Row(
             modifier = Modifier
                 .fillMaxSize()
@@ -942,6 +954,99 @@ fun CreditsScreen(viewModel: GameViewModel) {
                     ) {
                         Text("VOLTAR AO MENU", fontWeight = FontWeight.Bold)
                     }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun LocationPermissionRequestDialog(state: GameState, viewModel: GameViewModel) {
+    var customStreetInput by remember { mutableStateOf("Rua das Palmeiras") }
+    var customNeighborhoodInput by remember { mutableStateOf("Centro") }
+    var customCityInput by remember { mutableStateOf("São Paulo") }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color.Black.copy(alpha = 0.82f))
+            .padding(24.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Card(
+            colors = CardDefaults.cardColors(containerColor = HorrorObsidian),
+            border = BorderStroke(2.dp, PhosphorCyan),
+            shape = RoundedCornerShape(16.dp),
+            modifier = Modifier
+                .widthIn(max = 480.dp)
+                .fillMaxWidth()
+        ) {
+            Column(
+                modifier = Modifier.padding(20.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Text(
+                    text = "PERMISSÃO DE LOCALIZAÇÃO (NOITE 2)",
+                    fontFamily = OswaldFontFamily,
+                    fontSize = 19.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = PhosphorCyan
+                )
+                Text(
+                    text = "Para construir a Rua Escura da Noite 2 exatamente igual à sua rua real (com a padaria da esquina, placa com o nome real e postes de luz), o aplicativo solicita permissão de acesso à sua localização geográfica em tempo real.",
+                    fontSize = 12.sp,
+                    color = TextPrimary
+                )
+
+                if (state.isManualStreetInputDialog) {
+                    androidx.compose.material3.OutlinedTextField(
+                        value = customStreetInput,
+                        onValueChange = { customStreetInput = it },
+                        label = { Text("Nome da sua Rua (Ex: Rua XV de Novembro)") },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    androidx.compose.material3.OutlinedTextField(
+                        value = customNeighborhoodInput,
+                        onValueChange = { customNeighborhoodInput = it },
+                        label = { Text("Bairro / Cidade") },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Button(
+                        onClick = { viewModel.setUserLocation(customStreetInput, customNeighborhoodInput, customCityInput) },
+                        colors = ButtonDefaults.buttonColors(containerColor = PhosphorGreen),
+                        modifier = Modifier.fillMaxWidth().height(48.dp)
+                    ) {
+                        Text("CONFIRMAR MINHA RUA REAL", fontWeight = FontWeight.Bold, color = HorrorVoid)
+                    }
+                } else {
+                    Button(
+                        onClick = {
+                            viewModel.setUserLocation("Rua 3 de Outubro", "Vila Mariana", "São Paulo")
+                        },
+                        colors = ButtonDefaults.buttonColors(containerColor = VhsRed),
+                        modifier = Modifier.fillMaxWidth().height(50.dp)
+                    ) {
+                        Icon(Icons.Default.PlayArrow, contentDescription = null)
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("PERMITIR LOCALIZAÇÃO REAL", fontFamily = OswaldFontFamily, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                    }
+
+                    OutlinedButton(
+                        onClick = { viewModel.toggleManualStreetInput() },
+                        border = BorderStroke(1.dp, PhosphorCyan),
+                        modifier = Modifier.fillMaxWidth().height(46.dp)
+                    ) {
+                        Text("DIGITAR NOME DA MINHA RUA MANUALMENTE", color = PhosphorCyan, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+
+                OutlinedButton(
+                    onClick = { viewModel.dismissLocationDialog() },
+                    border = BorderStroke(1.dp, HorrorBorder),
+                    modifier = Modifier.fillMaxWidth().height(42.dp)
+                ) {
+                    Text("JOGAR COM RUA PADRÃO DA MEIA-NOITE", color = TextSecondary, fontSize = 11.sp)
                 }
             }
         }
