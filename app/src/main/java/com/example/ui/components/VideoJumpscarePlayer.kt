@@ -67,6 +67,7 @@ import kotlin.math.roundToInt
 @Composable
 fun VideoJumpscarePlayer(
     @RawRes videoResId: Int,
+    culpritType: NpcType = NpcType.MOM,
     tagLabel: String = "REC 03:00 AM • CHINELO PROTOCOL",
     onFinished: () -> Unit,
     modifier: Modifier = Modifier
@@ -131,7 +132,7 @@ fun VideoJumpscarePlayer(
                     .offset { IntOffset(shake.roundToInt(), (shake * 0.5f).roundToInt()) }
             ) {
                 TurntableCharacter3D(
-                    type = if (videoResId == R.raw.jumpscare_psychological) NpcType.LITTLE_BROTHER_ENZO else NpcType.MOM,
+                    type = culpritType,
                     autoSpinSpeed = 0.045f,
                     isRunning = true,
                     enableDragSpin = false,

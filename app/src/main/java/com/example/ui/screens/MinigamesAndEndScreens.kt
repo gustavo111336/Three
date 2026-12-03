@@ -553,6 +553,7 @@ fun GameOverScreen(state: GameState, viewModel: GameViewModel) {
     if (playingVideo) {
         VideoJumpscarePlayer(
             videoResId = videoResId,
+            culpritType = culpritType,
             tagLabel = "REC 03:00 AM • ${culpritName.ifBlank { "CHINELO PROTOCOL" }.uppercase()}",
             onFinished = { playingVideo = false }
         )
